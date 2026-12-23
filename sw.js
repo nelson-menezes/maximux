@@ -1,5 +1,5 @@
-const version='maximux-v1-offline-1'
-const files=['./','./index.html','./install.js','./manifest.webmanifest','./img/app-180.png','./img/app-192.png','./img/app-512.png']
+const version='maximux-v1-offline-2'
+const files=['meta.js','./','./index.html','./install.js','./manifest.webmanifest','./img/app-180.png','./img/app-192.png','./img/app-512.png']
 const allowed=new Set(files.map(path=>new URL(path,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil(
  caches.open(version).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting())

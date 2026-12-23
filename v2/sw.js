@@ -1,5 +1,5 @@
-const version='maximux-v2-offline-1'
-const files=['./','./index.html','./install.js','./manifest.webmanifest','./logo.jpg','./title.ttf',
+const version='maximux-v2-offline-2'
+const files=['../meta.js','./','./index.html','./install.js','./manifest.webmanifest','./logo.jpg','./title.ttf',
  ...[180,192,512].map(n=>'img/app-'+n+'.png'),
  ...Array.from({length:12},(_,i)=>'img/carta'+(i+3)+'.jpg'),
  ...['jpg','png','jpg','jpg','png','jpg','png','jpg','webp','jpg','png','jpg'].map((ext,i)=>'img/'+i+'.'+ext)]
@@ -10,7 +10,7 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 })()))
 self.addEventListener('fetch',e=>{
  const req=e.request
- if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return
+ if(req.method!=='GET'||(!req.url.startsWith(self.registration.scope)&&req.url!==new URL('../meta.js',self.registration.scope).href))return
  e.respondWith((async()=>{
    const cache=await caches.open(version)
    const cached=await cache.match(req,{ignoreSearch:true})
