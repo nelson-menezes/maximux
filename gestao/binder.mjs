@@ -1,4 +1,4 @@
-import {availability} from './availability.mjs?v=restock1'
+import {availability} from './availability.mjs?v=store5'
 import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=shop4'
 import {createCapture} from './capture.mjs?v=restock1'
 import {loadDex,refresh,details,variantsFor,languages,normalize,numberOf,idOf} from './database.mjs?v=shop4'
@@ -16,7 +16,7 @@ export function binder(api){
  const count=id=>owned(id).reduce((a,x)=>a+x.qty,0)
  const products=id=>state().products.filter(p=>idOf(p)===id&&(admin()||!p.hidden))
  const forSale=api.forSale
- const store=availability({...api,card:id=>d?.cards.get(id),redraw:()=>grid()})
+ const store=availability({...api,redraw:()=>grid()})
  const {showStorePrice}=store
  const deck=()=>mine.decks[mine.active]
  const sum=list=>list.reduce((a,x)=>a+x,0)
@@ -370,7 +370,6 @@ export function binder(api){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));a.download='minhas-cartas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  async function act(k,id){
-  if(['watch','unwatch','alerts'].includes(k))return store.act(k,id)
   if(k==='restock'&&admin()){
    const [dex,language,finish,cond]=JSON.parse(id)
    const code=Object.keys(languages).find(k=>languages[k]===language)
@@ -451,7 +450,7 @@ export function binder(api){
  }
  async function save(f,a){
   if(f.id==='dexQuick')return quick.save(f)
-  if(f.id==='dexWish')return commit({type:'ops-interest',aliasId:store.identity(),buyer:a.buyer,lang:a.lang==='Todos'?'':a.lang,cond:a.cond==='Todos'?'':a.cond,finish:a.finish,budget:Math.round(100*a.budget),lines:wants})
+  if(f.id==='dexWish')return commit({type:'ops-interest',aliasId:localStorage.getItem(personal+'-alerts'),buyer:a.buyer,lang:a.lang==='Todos'?'':a.lang,cond:a.cond==='Todos'?'':a.cond,finish:a.finish,budget:Math.round(100*a.budget),lines:wants})
   if(f.id==='dexGoal')return update(n=>{n.pokemon=a.name.trim()},draw)
   if(f.id==='dexReview'){
    const id=Number(f.dataset.id)
@@ -551,5 +550,5 @@ export function binder(api){
  },true)
  window.addEventListener('storage',ev=>{if(ev.key===personal&&$('#dex')&&!dlg.open)render()})
  setInterval(()=>{if(document.visibilityState==='visible'&&d)sync(false)},3600000)
- return {panel,act,save,scan,notice:store.notice,refreshShop:store.refresh,snapshot:()=>({mode,edition,lang,search,limit}),restore:t=>{({mode,edition,lang,search,limit}=t)}}
+ return {panel,act,save,scan,refreshShop:store.refresh,snapshot:()=>({mode,edition,lang,search,limit}),restore:t=>{({mode,edition,lang,search,limit}=t)}}
 }

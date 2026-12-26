@@ -7,11 +7,11 @@ if(!shopArea&&customerPages.has(route())){
  location.replace('../loja/'+location.search+location.hash)
  await new Promise(()=>{})
 }
-const workspace=shopArea?null:(await import('./workspace.mjs?v=restock1')).workspace
-import {demoState,sampleDemand,personalSeed,threshold,pre,digital} from './operations.mjs?v=restock1'
-import {binder} from './binder.mjs?v=restock1'
+const workspace=shopArea?null:(await import('./workspace.mjs?v=store5')).workspace
+import {demoState,sampleDemand,personalSeed,threshold,pre,digital} from './operations.mjs?v=store5'
+import {binder} from './binder.mjs?v=store5'
 import {idOf} from './database.mjs?v=shop4'
-import {apply,initial,free,reserved,product,listed} from './core.mjs?v=restock1'
+import {apply,initial,free,reserved,product,listed} from './core.mjs?v=store5'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('dialog'),params=new URLSearchParams(location.search)
 const local=location.hostname==='127.0.0.1'&&location.port==='4377',demo=!local&&(params.has('demo')?params.get('demo')==='1':!localStorage.getItem('maximux-piloto-1'))
 const key=demo?'mx-training-1':'maximux-piloto-1',personal=demo?'mx-training-album-1':'mx-binder-v1',transfer=demo?'mx-training-transfer':'mx-transfer'
@@ -50,12 +50,11 @@ function modal(title,body){dlg.innerHTML='<div class="between"><h2>'+e(title)+'<
 function toast(t){clearTimeout(clock);$('#toast').hidden=false;$('#toast').textContent=t;clock=setTimeout(()=>$('#toast').hidden=true,3100)}
 function error(err){if(dlg.open){$('#error').innerHTML='<div class="note warn">'+e(err.message)+'</div>';dlg.scrollTop=dlg.scrollHeight}else toast(err.message)}
 async function commit(a){
- if(shopArea&&!['order','bid','offer','offers','ops-watch','ops-interest','ops-trade'].includes(a.type))throw Error('Operação indisponível na loja.')
+ if(shopArea&&!['order','bid','offer','offers','ops-interest','ops-trade'].includes(a.type))throw Error('Operação indisponível na loja.')
  if(shopArea&&a.type==='ops-trade'&&(!['Recusada','A conferir'].includes(a.decision)||s.offers?.find(o=>o.id===a.id)?.status!=='Contraproposta'))throw Error('Proposta indisponível.')
  a.rev=s.rev
  if(local){const res=await fetch('/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)}),obj=await res.json();if(!res.ok)throw Error(obj.error);s=obj}
  else await navigator.locks.request(key,()=>{const next=apply(read(),a);localStorage.setItem(key,JSON.stringify(next));s=next})
- if(a.type==='ops-watch')return
  dlg.close();render();if(!a.silent)toast(demo?'Salvo na demonstração':'Salvo no piloto')
 }
 function storeChanged(next){
@@ -66,7 +65,7 @@ function storeChanged(next){
     dlg.addEventListener('close',async()=>{delete dlg.dataset.refresh;const latest=await read();if(latest.rev!==s.rev)storeChanged(latest)},{once:true})
    }
   }
-  if(shopArea&&dlg.querySelector('#dexQuick,#dexVariant,#myAlerts')){s=next;library.refreshShop()}
+  if(shopArea&&dlg.querySelector('#dexQuick,#dexVariant')){s=next;library.refreshShop()}
   return
  }
  s=next;render()
@@ -187,7 +186,7 @@ function shop(){
  const featured=[1091,1021,1110,1106,1172,1011,899,1166].map(goods).filter(forSale)
  const f=featured.filter(p=>p.number).slice(0,3).reverse()
 
- root.innerHTML='<div class="shop"><header class="between">'+brand()+'<nav>'+b('Loja','go','shop',view==='shop'?'active':'')+b('Leilões','go','auction',view==='auction'?'active':'')+b('Meta & decks','go','meta')+b('Minhas cartas','go','album',collection?'active':'')+'</nav><div class="actions">'+themePick()+b(icon('orders')+' '+sum(Object.values(bag)),'cart')+'</div></header><div class="testMode shopNotice">Demo local · dados fictícios · sem cobrança</div><div id="alertNotice" aria-live="polite">'+library.notice()+'</div>'+
+ root.innerHTML='<div class="shop"><header class="between">'+brand()+'<nav>'+b('Loja','go','shop',view==='shop'?'active':'')+b('Leilões','go','auction',view==='auction'?'active':'')+b('Meta & decks','go','meta')+b('Minhas cartas','go','album',collection?'active':'')+'</nav><div class="actions">'+themePick()+b(icon('orders')+' '+sum(Object.values(bag)),'cart')+'</div></header><div class="testMode shopNotice">Demo local · dados fictícios · sem cobrança</div>'+
  (collection?library.panel():view==='auction'?lots(true):view==='meta'?meta():'<div id="catalog">'+tools()+'</div>'+front(f,words,titles)+'<div class="categories">'+b(icon('scan')+' Escanear','go','camera')+['Todos','Cartas Avulsas','Booster Box','Box Colecionável','Acessórios','Pré Venda'].map(t=>b(t,'category',t,(cat||'Todos')===t?'active':'')).join('')+'</div><div id="show"></div>')+'<footer class="between"><small>Demonstração · sem cobrança real · Estoque do piloto · '+(local?'SQLite local':'Somente neste navegador')+'</small>'+installButton()+'</footer></div>'
  if(view!=='auction'&&view!=='meta'&&!collection)show()
  document.querySelectorAll('table').forEach(t=>{const cols=[...t.querySelectorAll('th')];for(const row of t.tBodies[0].rows)[...row.cells].forEach((td,i)=>td.dataset.label=cols[i]?.textContent||'')})

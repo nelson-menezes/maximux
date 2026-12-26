@@ -1,5 +1,5 @@
-import {fitsRequest,sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=restock1'
-import {restockPanel} from './restock.mjs?v=restock1'
+import {fitsRequest,sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=store5'
+import {restockPanel} from './restock.mjs?v=store5'
 import {idOf} from './database.mjs?v=shop4'
 export function workspace(api){
  const {b,e,money,dt,modal,commit,toast,heading,metrics,tag,goods,avail,summary,number,fields,cash,select,submit,render,go,examples,demo}=api

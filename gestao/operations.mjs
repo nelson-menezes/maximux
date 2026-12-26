@@ -113,15 +113,6 @@ export function operate(s,a,{need,text,number,now,id,log,free,product}){
   number(a.lines.length,1,500)
   for(const v of a.lines)receive(v,v.qty,v.cost,v.price)
   break
- case 'ops-watch':{
-  const watcher=text(a.watcher,60),dex=text(a.dex),name=text(a.name,210)
-  const lang=String(a.lang||''),finish=String(a.finish||''),cond=String(a.cond||'')
-  const list=s.interests??=[]
-  const pos=list.findIndex(v=>v.watcher===watcher&&v.dex===dex&&v.lang===lang&&v.cond===cond&&samePrint(v.finish,finish))
-  if(a.remove){if(pos>=0)list.splice(pos,1)}
-  else if(pos<0)list.unshift({id,watcher,edition:String(a.edition||'').slice(0,160),image:String(a.image||'').startsWith('https://assets.tcgdex.net/')?a.image:'',buyer:'Colecionador',time:now,dex,name,lang,finish,cond,qty:1,budget:null})
-  break
- }
  case 'ops-interest':
   for(const v of a.lines){
    const buyer=text(a.buyer,60),dex=text(v.dex),name=text(v.name,210),qty=number(v.qty)

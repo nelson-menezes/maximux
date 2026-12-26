@@ -1,10 +1,8 @@
 import {idOf} from './database.mjs?v=shop4'
-import {listed} from './core.mjs?v=restock1'
+import {listed} from './core.mjs?v=store5'
 import {samePrint} from './prints.mjs?v=shop4'
-import {fitsRequest} from './operations.mjs?v=restock1'
+import {fitsRequest} from './operations.mjs?v=store5'
 
-// A watch can cover several prints. Count its owner once per edition and once
-// per matching breakdown row. Available copies are not allocated to requests.
 export function restockRanking(s){
  const rows=new Map(),stock=new Map()
  for(const p of s.products){
@@ -70,6 +68,6 @@ export function restockPanel(api,compact=false){
  const body=rows.length?(compact?rows.slice(0,3):rows).map(item).join(''):'<p>Nenhuma carta sem estoque com gente esperando.</p>'
  if(compact)return '<section class="box waitList compactWait">'+head+body+'</section>'
  return head+'<section class="box waitList">'+body+'</section>'+
-  '<p class="waitFoot">Cada pessoa conta uma vez por carta e edição, mesmo que peça várias cópias ou acompanhe mais de uma versão. Neste piloto, os avisos usam o navegador e os interesses usam o apelido. A fila fica salva só neste navegador.</p>'+
+  '<p class="waitFoot">Cada pessoa conta uma vez por carta e edição, mesmo que peça várias cópias ou acompanhe mais de uma versão. A fila usa os interesses registrados neste navegador.</p>'+
   '<p class="waitFoot">Quando uma cópia fica disponível na loja, a versão sai da fila. Veja as quantidades pedidas em Indicadores.</p>'+b('Ver indicadores','go','report','bare')
 }
