@@ -7,19 +7,22 @@ if(!shopArea&&customerPages.has(route())){
  location.replace('../loja/'+location.search+location.hash)
  await new Promise(()=>{})
 }
-const workspace=shopArea?null:(await import('./workspace.mjs?v=foil1')).workspace
-import {demoState,personalSeed,threshold,pre,digital} from './operations.mjs?v=foil1'
-import {binder} from './binder.mjs?v=foil1'
-import {idOf} from './database.mjs?v=foil1'
-import {apply,initial,free,reserved,product} from './core.mjs?v=foil1'
+const workspace=shopArea?null:(await import('./workspace.mjs?v=real2')).workspace
+import {demoState,personalSeed,threshold,pre,digital} from './operations.mjs?v=real2'
+import {priceSearch,marketScope,importQuotes,clearPrices} from './market.mjs?v=real2'
+import {binder} from './binder.mjs?v=real2'
+import {idOf} from './database.mjs?v=real2'
+import {apply,initial,free,reserved,product} from './core.mjs?v=real2'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('dialog'),params=new URLSearchParams(location.search)
 const local=location.hostname==='127.0.0.1'&&location.port==='4377',demo=!local&&(params.has('demo')?params.get('demo')==='1':!localStorage.getItem('maximux-piloto-1'))
 const key=demo?'mx-training-1':'maximux-piloto-1',personal=demo?'mx-training-album-1':'mx-binder-v1',transfer=demo?'mx-training-transfer':'mx-transfer'
+marketScope(key)
 const bagKey=key+(shopArea?'-bag':'-counter')
 const examples=await (await fetch('examples.json')).json()
 const seed=await (await fetch('catalog.json')).json()
 function reset(){
  if(!demo)return
+ clearPrices()
  localStorage.setItem(key,JSON.stringify(demoState(seed,examples)))
  localStorage.setItem(personal,JSON.stringify(personalSeed(examples)))
  for(const suffix of ['-bag','-counter','-customer','-store'])localStorage.removeItem(key+suffix)
@@ -61,7 +64,7 @@ async function install(){
  modal('Instalar MaximuX','<img width="64" alt="" src="../img/app-180.png"><p>'+(ios?'Abra o link no Safari. Toque em Compartilhar → Adicionar à Tela de Início → Adicionar.':'Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial, se disponível.')+'</p><p>O piloto precisa de internet e pode abrir com dados separados do navegador.</p>'+b('Copiar link','copy'))
 }
 const persist=()=>localStorage.setItem(bagKey,JSON.stringify(bag))
-const library=binder({initialCard:params.get('carta'),stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag,compare})
+const library=binder({local,initialCard:params.get('carta'),stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag,compare})
 paths.pos=paths.orders;paths.catalogue=paths.report;paths.offers=paths.orders
 Object.assign(paths,{dashboard:paths.report,shipping:paths.stock,purchases:paths.orders,breaks:paths.stock,clients:'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',finance:paths.price,settings:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M10 15v6'})
 const menu={dashboard:'Visão geral',pos:'Balcão',orders:'Pedidos',shipping:'Expedição',stock:'Estoque',scan:'Adicionar carta',catalogue:'Catálogo de cartas',purchases:'Compras e pré-venda',offers:'Recompra',lots:'Leilões',breaks:'Box Break',clients:'Clientes e créditos',price:'Preços',finance:'Financeiro',report:'Indicadores',log:'Movimentações',settings:'Preferências'}
@@ -69,7 +72,7 @@ const themePick=()=>'<select aria-label="Visual" class="theme" id="theme">'+['01
 const brand=()=>'<div class="brand" data-act="go" data-id="'+home+'"><img src="marca.png" alt="">MaximuX<i>TCG</i></div>'
 const heading=(t,a='',sub='')=>'<div class="pageTitle"><div><h1>'+t+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="actions">'+a+'</div></div>'
 let orderDraft=null
-const ops=shopArea?null:workspace({backup:()=>({store:s,album:JSON.parse(localStorage.getItem(personal)),bag}),keepCart:v=>orderDraft=v,e,b,money,dt,modal,commit,toast,heading,metrics:(...args)=>metrics(...args),tag,goods,avail,held,summary,number,fields,cash,select,submit,render,go,examples,demo,state:()=>s,theme:()=>theme,bag:()=>bag,reset,transfer})
+const ops=shopArea?null:workspace({backup:()=>({store:s,album:JSON.parse(localStorage.getItem(personal),(k,v)=>k==='photoRef'?undefined:v),bag}),keepCart:v=>orderDraft=v,e,b,money,dt,modal,commit,toast,heading,metrics:(...args)=>metrics(...args),tag,goods,avail,held,summary,number,fields,cash,select,submit,render,go,examples,demo,state:()=>s,theme:()=>theme,bag:()=>bag,reset,transfer})
 const valid=v=>shopArea?customerPages.has(v):Object.hasOwn(menu,v)
 if(!valid(view))view=home
 const preview=()=>'<a class="previewLink" href="../loja/?tema='+theme+'&amp;demo='+Number(demo)+'#shop" target="_blank" rel="noopener">'+icon('shop')+' Vitrine ↗</a>'
@@ -142,7 +145,7 @@ function report(){
  const a=s.products,paid=s.orders.filter(o=>o.status==='Pago'),amount=l=>sum(l.flatMap(o=>o.lines.map(i=>i.amount))),value=sum(a.map(p=>p.price*avail(p)))
  return heading('Indicadores',b('Exportar estoque','csv'),'Após descontos, antes de taxas e frete. Os saldos livres abaixo incluem cotas e códigos.')+metrics([['Valor livre',money(value),'A preço de venda'],['Recebido',money(amount(paid)),paid.length+' pedidos pagos'],['A receber',money(amount(s.orders.filter(o=>!o.status))),'Pedidos abertos'],['Sem custo',a.filter(p=>p.cost==null).length,'Cadastros a completar']])+'<div class="duo"><div class="box"><h2>Valor por categoria</h2><p>Somente a categoria principal, sem duplicidade.</p>'+cats().map(c=>[c,sum(a.filter(p=>p.cat[0]===c).map(p=>avail(p)*p.price))]).sort((a,b)=>b[1]-a[1]).filter(t=>t[1]).map(([c,v])=>'<div class="between">'+e(c)+'<b>'+money(v)+'</b></div><div class="bar"><div style="width:'+v*100/value+'%"></div></div>').join('')+'</div><div><div class="box"><h2>Conferência</h2><p>Revise antes de colocar à venda.</p>'+['Saldo desconhecido','Revisar cadastro','Baixo estoque','Sem saldo','Reservados'].map(f=>'<div class="line"><b class="grow">'+f+'</b>'+b('Ver produtos','review',f)+'</div>').join('')+'</div><div class="box"><h2>Origem dos saldos</h2><p>132 produtos na captura de 26/12/2026. Os códigos MX são internos do piloto. Nenhum pedido histórico ou cadastro de cliente foi importado.</p><a href="https://maximuxtcg.com/produtos/" target="_blank" rel="noopener">Catálogo oficial ↗</a></div></div></div>'
 }
-function prices(){return heading('Preços',b('Exportar seleção','csv'),'Compare com uma referência manual ou consulte a fonte externa. Os preços da loja não mudam automaticamente.')+'<p>Fonte externa · <a href="https://mypcards.com" target="_blank" rel="noreferrer">MYP Cards</a>. Confira edição, idioma, condição e acabamento antes de comparar.</p><div class="panel">'+tools()+'<div id="rows" class="'+(view==="stock"?"stockTable":"priceTable")+'"></div></div>'}
+function prices(){return heading('Preços',b('Exportar seleção','csv'),'Compare com uma referência manual ou consulte a fonte externa. Os preços da loja não mudam automaticamente.')+'<p>Fonte externa · <a href="https://mypcards.com" target="_blank" rel="noreferrer">MYP Cards</a>. Confira edição, idioma, condição e acabamento antes de comparar.</p><details class="priceImport"><summary>Usar preços de um arquivo do MYP Cards</summary><p>Importe um JSON de produtos Pokémon da <a href="https://mypcards.com/acesso-api" target="_blank" rel="noopener">API do MYP Cards</a>. Para as cartas importadas, o arquivo tem prioridade neste navegador até ser removido. As datas indicam a importação. Os preços da loja permanecem iguais.</p><label>Importar ofertas NM<input id="mypFile" type="file" accept=".json,application/json"></label><button type="button" data-act="clear-prices">Remover preços importados</button><p id="priceStatus" role="status"></p></details><div class="panel">'+tools()+'<div id="rows" class="'+(view==="stock"?"stockTable":"priceTable")+'"></div></div>'}
 function quote(p){
  selected=p.id;quotes=[]
  modal('Comparar preço',summary(p)+'<p>Preço da loja · <b>'+money(p.price)+'</b></p>'+((p.history||[]).length?'<details><summary>Histórico de preços · '+p.history.length+'</summary>'+p.history.map(x=>'<p>'+dt(x.time)+' · '+e(x.origin)+' · '+money(x.amount)+'</p>').join('')+'</details>':'')+(p.quote?'<div class="note">Referência '+money(p.quote.amount)+' · '+e(p.quote.origin)+' · '+dt(p.quote.time)+'<br>Diferença '+money(p.price-p.quote.amount)+'</div>':'')+'<form id="search"><label class="full">Nome exato da carta<input required name="term" value="'+e(p.name.replace(/\s*\([^)]+\)$/,''))+'"></label>'+submit('Consultar MYP Cards')+'</form><p>Fonte · <a href="https://mypcards.com/" target="_blank" rel="noopener">MYP Cards ↗</a> · valores em reais, sujeitos à disponibilidade.</p><div id="matches"></div><hr><form id="quote" data-id="'+p.id+'">'+cash('amount','Referência manual (R$)')+fields('origin','Fonte','Cotação manual','text','required')+submit('Salvar referência')+'</form>')
@@ -150,15 +153,11 @@ function quote(p){
 async function compare(term,panel){
  const target=panel||$('#matches');target.textContent='Consultando…'
  try{
- const last=Number(localStorage.getItem('lastMyp')||0);if(Date.now()-last<6200)throw Error('Aguarde alguns segundos entre consultas.')
- localStorage.setItem('lastMyp',Date.now())
- const r=await fetch((local?'/myp/':'https://mypcards.com/api/v1/pokemon/carta/')+encodeURIComponent(term.trim()),{signal:AbortSignal.timeout(10000)})
- if(!r.ok)throw Error('HTTP '+r.status)
- let obj=await r.json()
+ const obj=await priceSearch(term,local)
  if(!target.isConnected)return
  quotes=[]
  target.innerHTML=obj.cards.map(c=>{
- let name=[c.name_pt||c.name_en,c.edition_code,c.card_code].filter(Boolean).join(' · ')
+ let name=[c.imported?'Arquivo local de '+new Date(c.imported).toLocaleDateString('pt-BR'):'',c.name_pt||c.name_en,c.edition_code,c.card_code].filter(Boolean).join(' · ')
  let list=(c.prices||[]).map(t=>[t.min_price,'NM · '+t.language+' · '+t.printing])
  if(c.min_price)list.push([c.min_price,'Menor geral · '+(c.min_price_condition||'sem condição')])
  return '<h3>'+e(name)+'</h3>'+list.filter(([v])=>Number(v)>0).map(([v,label])=>{
@@ -256,6 +255,7 @@ document.addEventListener('click',async ev=>{
  persist();if(shopArea||view==='pos')render()
  if(act==='add'){dlg.close();toast(shopArea?'Adicionado à sacola':'Adicionado à venda')}else cart()
  break
+ case 'clear-prices':clearPrices();$('#priceStatus').textContent='Arquivo removido. Consulta on-line ativada.';break
  case 'cart':cart();break
  case 'product':modal(p.name,pic(p).replace('<img','<img class="preview"')+'<div class="between"><b class="big">'+money(p.price)+'</b>'+stockTag(p)+'</div><p>'+e([p.edition,p.lang,p.finish,p.cond,p.rarity].filter(Boolean).join(' · '))+'</p><p>'+e(p.desc)+'</p>'+(avail(p)>0?b('Adicionar à sacola','add',id,'primary'):'')+(idOf(p)?b('Ver versões e coleção','dx-card',idOf(p)):'')+(avail(p)>0?'':b('Registrar interesse','dx-wantProduct',p.id))+'<p>Operação simulada no piloto.</p>');break
  case 'category':cat=arg==='Todos'?'':arg;page=0;render();$('#show').scrollIntoView();break
@@ -292,6 +292,12 @@ document.addEventListener('change',async ev=>{
  if(t.id==='theme'){theme=t.value;localStorage.setItem('mx-theme',theme);history.replaceState(history.state,'',url());render()}
  if(t.id==='cat'||t.id==='filter'){cat=$('#cat').value;filter=$('#filter').value;page=0;view==='shop'?show():results()}
  if(t.id==='pid')t.form.elements.open.value=val(goods(t.value).price)
+ if(t.id==='mypFile'&&t.files?.length){
+  const msg=$('#priceStatus')
+  try{const n=await importQuotes(t.files[0]);msg.textContent=n+' registro(s) importado(s) neste navegador.'}
+  catch(err){msg.textContent=err instanceof SyntaxError?'Arquivo JSON inválido.':err.message}
+  t.value='';return
+ }
  if(t.files?.length){
   const url=URL.createObjectURL(t.files[0])
   try{if(['scanFile','takePhoto','nextPhoto'].includes(t.id)){

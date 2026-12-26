@@ -1,5 +1,6 @@
-import {preview} from './foil.mjs?v=foil1'
-import {details,languages,numberOf,versionPhoto,variantsFor} from './database.mjs?v=foil1'
+import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=real2'
+import {marketPanel} from './market.mjs?v=real2'
+import {details,languages,numberOf,variantsFor} from './database.mjs?v=real2'
 
 const glyphs={
  gallery:'M3 4h18v16H3z M3 17l5-5 4 4 4-5 5 6 M15 8a1 1 0 1 0-2 0 1 1 0 1 0 2 0',
@@ -76,7 +77,7 @@ export function createCapture(api){
   const fromScanner=!!$('.scanHome')
   const toBatch=fromScanner&&batch
   const headline=fromScanner?'Conferir carta':destination
-  const usePhoto=admin&&fromScan&&$('#sample canvas')&&$('#sample')?.dataset.original==='yes'
+  const usePhoto=fromScan&&$('#sample canvas')&&$('#sample')?.dataset.original==='yes'
   const input=(name,label,options)=>'<label>'+label+'<select name="'+name+'">'+options+'</select></label>'
   modal(headline,'<div class="quickReview">'+(fromScanner?steps(1):'')+
    '<form id="dexQuick"><div class="scanID full">'+
@@ -89,8 +90,8 @@ export function createCapture(api){
 
    input('cond','Estado',Object.entries(conditions).map(([k,v])=>option(k,k+' · '+v,first?.cond||'NM')).join(''))+
    (admin?'<label id="saleLabel">Venda (R$)<input type="number" inputmode="decimal" name="price" min="0.01" step="0.01" placeholder="Definir depois"></label><small class="full" id="saleHelp"></small>':'')+
-   '<div id="printNote" class="full"></div>'+
-   (usePhoto?'<label id="saveRef" class="full" hidden><input type="checkbox" name="photoRef"> Usar minha foto como referência desta versão</label>':'')+
+   '<div class="full priceAndSource"><div id="printNote" aria-live="polite"></div><div id="versionPrice" class="versionPrice" hidden></div></div>'+
+   (usePhoto?'<label id="saveRef" class="full" hidden><input type="checkbox" name="photoRef"> '+(admin?'Usar esta foto no estoque e na vitrine':'Guardar minha foto nesta coleção')+'</label>':'')+
    '<div class="full quickCTA"><button type="submit" class="primary" disabled>'+glyph('check')+(toBatch?'Incluir no lote':destination)+'</button></div>'+
    (admin?'<details class="full moreStock"><summary>Custo e localização</summary><div><label>Custo unitário (R$)<input type="number" inputmode="decimal" name="cost" min="0" step="0.01"></label><label>Localização<input name="location" maxlength="80"></label></div></details>':'')+
    '</form></div>')
@@ -114,7 +115,8 @@ export function createCapture(api){
     $('#saleHelp').textContent=fixed?'As cópias serão somadas ao cadastro existente.':(!f.price.value||choice().finish===pending?'Fica fora da vitrine até definir preço e acabamento.':'Esta versão ficará disponível na vitrine.')
    }
   }
-  let fetchId=0,data=null
+  let fetchId=0,data=null,lookup
+  const market=marketPanel($('#versionPrice'),c,api.local)
   const button=form.querySelector('button[type=submit]')
   const artbox=$('#referenceArt')
   const info=$('#printNote')
@@ -144,31 +146,35 @@ export function createCapture(api){
    }
    form.querySelector('.scanID').classList.add('hasPhoto')
   }
+  if(!photo){
+   artbox.setAttribute('role','button');artbox.tabIndex=0
+   artbox.setAttribute('aria-label','Ampliar ou reduzir carta')
+   artbox.onclick=()=>{
+    const expand=artbox.closest('.scanID').classList.toggle('expanded')
+    artbox.setAttribute('aria-expanded',String(expand))
+    artbox.scrollIntoView({block:'nearest'})
+   }
+   artbox.onkeydown=ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();artbox.click()}}
+  }
   const explicit=document.createElement('div')
   explicit.className='printChoices full'
   f.finish.parentElement.after(explicit)
   const drawVariant=()=>{
    const code=f.language.value,finish=f.finish.value
-   const specific=versionPhoto(c,code,finish,data,products(c.id))
-   artbox.innerHTML=specific?'<img alt="Foto da versão" src="'+e(specific)+'">':image(c,code)
-   const caption=preview(artbox,c,finish,specific)
-   $('#artTitle').textContent=caption
+   displayPrint({frame:artbox,caption:$('#artTitle'),note:info,c,code,finish,data,lookup,
+    products:products(c.id),personal:admin?[]:owned(c.id),fallback:art(c,code)})
+   market(code,finish,lookup)
    if(usePhoto){
     f.photoRef.checked=false
-    $('#saveRef').hidden=!finish||finish===pending||!!specific
+    $('#saveRef').hidden=!finish||finish===pending
    }
-   const rule=finish.includes('Master Bola')?'Procure o padrão de Master Bola.':finish.includes('Poké Bola')?'Procure o padrão de Poké Bola.':/^Reverse/.test(finish)?'Confira o brilho ao redor da ilustração.':/^Holo/.test(finish)?(c.set.total&&Number(c.no)>c.set.total?'Confira o brilho na carta.':'Confira o brilho na ilustração.'):/^Normal/.test(finish)?'Confira se há selo ou brilho.':''
-   const src=data?.offline?'TCGdex · cópia local':'TCGdex'
-   info.textContent=finish===pending?'Catálogo sem dados para esta impressão. Salve para conferir depois.':!data?'Consultando impressões…':(caption.startsWith('Simulação')?'Brilho ilustrativo':src)+(rule?' · '+rule:'')
    for(const btn of explicit.children)btn.setAttribute('aria-pressed',String(btn.dataset.value===finish))
-   if(!finish&&data)info.textContent='Escolha o acabamento da sua carta.'
-   if(finish&&finish!==pending&&!specific&&data&&!c.images[code])info.textContent='Imagem ilustrativa de outro idioma ou indisponível.'
    button.disabled=!finish||!!form.dataset.saving
    refresh()
   }
   async function changeLang(){
    const code=f.language.value,seq=++fetchId
-   data=null
+   data=null;lookup=corpus(c,code)
    f.finish.innerHTML='<option value="">Consultando…</option>'
    f.finish.disabled=true
    explicit.replaceChildren()
@@ -176,7 +182,9 @@ export function createCapture(api){
    const answer=await details(c,code).catch(()=>null)
    if(!form.isConnected||seq!==fetchId)return
    data=answer
-   const choices=[...new Set(variantsFor(data||{}).filter(Boolean))]
+   let choices=[...new Set(variantsFor(data||{}).filter(Boolean))]
+   if(!choices.length)choices=alternatives(await lookup)
+   if(!form.isConnected||seq!==fetchId)return
    f.finish.innerHTML=choices.length===0?option(pending,pending,pending):
     (choices.length>1?'<option value="">Escolher…</option>':'')+choices.map(v=>option(v,v,'')).join('')
    f.finish.disabled=false
@@ -184,7 +192,8 @@ export function createCapture(api){
     for(const v of choices){
      const btn=document.createElement('button')
      btn.type='button';btn.dataset.value=v
-     btn.innerHTML='<i class="'+(/Reverse/.test(v)?'reverse':/Holo/.test(v)?'holo':'plain')+'"></i>'+e(v)
+     btn.textContent=v.replace(/^Reverse Holo · (Master Bola|Poké Bola)$/,'$1').replace(/^Reverse Holo · masterball$/i,'Master Ball').replace(/^Reverse Holo · pokeball$/i,'Poké Ball')
+     btn.setAttribute('aria-label',v)
      btn.onclick=()=>{f.finish.value=v;drawVariant()}
      explicit.append(btn)
     }
@@ -208,7 +217,9 @@ export function createCapture(api){
   if(!Number.isInteger(qty)||qty<1||qty>9999)throw Error('Revise a quantidade.')
   const code=f.language.value
   const entry={dex:c.id,qty,...v,name:c.name+' ('+numberOf(c)+')',number:numberOf(c),edition:c.set.name,image:art(c,code),price:admin?Math.round(Number(f.price.value)*100):null,cost:admin&&f.cost.value!==''?Math.round(Number(f.cost.value)*100):null,location:admin?f.location.value.trim():'',intake:true}
-  if(admin&&f.photoRef?.checked&&v.finish!==pending){
+  const exact=$('#referenceArt').dataset.exact
+  if(corpusUrl(exact))entry.image=exact
+  if(f.photoRef?.checked&&v.finish!==pending){
    const jpeg=source.photo.toDataURL('image/jpeg',.77)
    if(jpeg.length>350000)throw Error('Foto grande demais. Desmarque a opção de usar como referência.')
    entry.photoRef=jpeg
@@ -225,7 +236,7 @@ export function createCapture(api){
    const total=admin?item.q:item.qty
    const name=qty===1?'1 carta adicionada':qty+' cartas adicionadas'
    modal(name,'<div class="quickReview scanSuccess" role="status">'+(fromScanner?steps(3):'')+
-    '<div class="addedArt">'+(entry.photoRef?'<img alt="" src="'+e(entry.photoRef)+'">':image(c,code))+'<i>'+glyph('check')+'</i></div><h3>'+e(c.name)+'</h3><p>'+e(c.set.name)+' · '+e(numberOf(c))+'</p>'+
+    '<div class="addedArt"><img alt="" src="'+e(entry.photoRef||item.photoRef||item.image||entry.image||'marca.png')+'"><i>'+glyph('check')+'</i></div><h3>'+e(c.name)+'</h3><p>'+e(c.set.name)+' · '+e(numberOf(c))+'</p>'+
     '<b>'+total+(total===1?' cópia':' cópias')+(admin?' no estoque':' na coleção')+'</b>'+
     '<small>'+e([v.lang,v.finish,v.cond].join(' · '))+'</small>'+
     (admin&&item.hidden?'<p>Salva no estoque, oculta na vitrine.</p>':'')+

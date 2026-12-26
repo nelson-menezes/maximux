@@ -1,8 +1,9 @@
-import {preview} from './foil.mjs?v=foil1'
-import {createCapture} from './capture.mjs?v=foil1'
-import {loadDex,refresh,details,variantsFor,versionPhoto,languages,normalize,numberOf,idOf} from './database.mjs?v=foil1'
+import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=real2'
+import {marketPanel} from './market.mjs?v=real2'
+import {createCapture} from './capture.mjs?v=real2'
+import {loadDex,refresh,details,variantsFor,languages,normalize,numberOf,idOf} from './database.mjs?v=real2'
 import {crop} from './recognition.mjs'
-import {identify} from './vision.mjs?v=foil1'
+import {identify} from './vision.mjs?v=real2'
 
 export function binder(api){
  const {e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state,view,cart,stockTag}=api
@@ -19,14 +20,19 @@ export function binder(api){
  const fmt=n=>n.toLocaleString('pt-BR')
  const title=c=>c.names[lang]||c.name
  const art=(c,l=lang)=>c.images[l]||c.images.pt||c.images.en||Object.values(c.images)[0]||state().products.find(p=>idOf(p)===c.id)?.image||''
- const thumb=c=>art(c)?'<img class="dexPhoto" loading="lazy" alt="'+e(title(c))+'" src="'+e(art(c))+'">':'<span class="noArt">Sem imagem</span>'
+ const thumb=c=>{
+  const item=mode==='stock'?products(c.id).find(v=>!lang||v.lang===languages[lang]):
+   ['owned','extra'].includes(mode)?owned(c.id).find(v=>!lang||v.lang===languages[lang]):null
+  const src=item?.photoRef||item?.image||art(c)
+  return src?'<img class="dexPhoto" loading="lazy" alt="'+e(title(c))+'" src="'+e(src)+'">':'<span class="noArt">Sem imagem</span>'
+ }
  const mini=c=>'<div class="dexMini">'+thumb(c)+'<div><b>'+e(title(c))+'</b><small>'+e(c.set.name)+' · '+e(numberOf(c))+'</small></div></div>'
  const action=(text,act,id='',css='')=>b(text,'dx-'+act,id,css)
  const option=(v,t,a)=>'<option value="'+e(v)+'" '+(String(v)===String(a)?'selected':'')+'>'+e(t)+'</option>'
  const langs=()=>'<select aria-label="Idioma" id="dexLang">'+option('','Idiomas',lang)+Object.entries(languages).map(([k,n])=>option(k,n,lang)).join('')+'</select>'
  const sets=(id,val)=>'<select aria-label="Coleção" id="'+id+'">'+option('','Todas as coleções',val)+d.collection.map(t=>option(t.id,t.name+' · '+t.id,val)).join('')+'</select>'
  const priced=p=>[p.lang,p.finish||'Acabamento a conferir',p.cond].filter(Boolean).join(' · ')
- const status=()=>'<div class="dexSource"><span>Catálogo <a href="https://tcgdex.dev" target="_blank" rel="noopener">TCGdex ↗</a> · '+fmt(d.all.length)+' cartas · '+d.collection.length+' coleções · '+new Date(Math.min(...Object.values(d.dates))).toLocaleDateString('pt-BR')+'</span>'+action('Atualizar catálogo','sync','','tiny')+'<small role="status" id="syncNote">'+e(notice||'Verificação diária ao abrir. A cobertura varia por idioma.')+'</small></div>'
+ const status=()=>'<div class="dexSource"><span>Catálogo <a href="https://tcgdex.dev" target="_blank" rel="noopener">TCGdex ↗</a> e <a href="https://www.cardcorpus.com/" target="_blank" rel="noopener">CardCorpus ↗</a> · '+fmt(d.all.length)+' cartas · '+d.collection.length+' coleções · '+new Date(Math.min(...Object.values(d.dates))).toLocaleDateString('pt-BR')+'</span>'+action('Atualizar catálogo','sync','','tiny')+'<small role="status" id="syncNote">'+e(notice||'Verificação diária ao abrir. A cobertura varia por idioma.')+'</small></div>'
  async function sync(force){
   const label=$('#syncNote')
   if(label)label.textContent='Verificando novas coleções…'
@@ -142,8 +148,10 @@ export function binder(api){
  const pledged=x=>sum(ourOffers().filter(o=>same(o,x)&&!['Recusada','Concluída'].includes(o.status)).map(o=>o.qty))
  const record=(n,v)=>{
   let x=n.owned.find(x=>same(v,x))
-  if(x)x.qty+=v.qty
-  else n.owned.unshift({id:v.dex,lang:v.lang,cond:v.cond,finish:v.finish,qty:v.qty})
+  if(!x){x={id:v.dex,lang:v.lang,cond:v.cond,finish:v.finish,qty:0};n.owned.unshift(x)}
+  x.qty+=v.qty
+  if(corpusUrl(v.image))x.image=v.image
+  if(v.photoRef)x.photoRef=v.photoRef
  }
  function showTray(){
   const rows=tray()
@@ -234,7 +242,7 @@ export function binder(api){
   })
  }
  const quick=createCapture({
-  admin:admin(),action,b,e,modal,dlg,money,option,products,owned,art,sets,tray,go,commit,
+  local:api.local,admin:admin(),action,b,e,modal,dlg,money,option,products,owned,art,sets,tray,go,commit,
   addOwned:v=>update(n=>record(n,v)),
   queue:v=>{
    const rows=tray(),existing=rows.find(x=>!v.photoRef&&x.dex===v.dex&&label(x)===label(v)&&x.price===v.price&&x.cost===v.cost)
@@ -305,13 +313,18 @@ export function binder(api){
    (!admin()&&variants.length?'<h3>Na minha coleção</h3>'+variants.map(x=>'<div class="line"><span class="grow">'+e([x.lang,x.finish,x.cond].join(' · '))+'</span>'+action('−','reduce',mine.owned.indexOf(x),'tiny')+x.qty+action('+','increase',mine.owned.indexOf(x),'tiny')+action('Oferecer','sell',mine.owned.indexOf(x),'tiny')+'</div>').join(''):'')+
    (rows.length?'<h3>'+(admin()?'Versões em estoque':'Na MaximuX')+'</h3>'+rows.map(p=>'<div class="line"><span class="grow">'+e(priced(p))+'<br><b>'+money(p.price)+'</b> · '+(avail(p)??'—')+' livres'+(p.flag?'<small> Conferir cadastro</small>':'')+'</span>'+(admin()?b('Entrada','move',p.id,'tiny')+b('Ficha','info',p.id,'tiny'):avail(p)>0?b('Comprar','add',p.id,'tiny'):stockTag(p))+'</div>').join(''):'')+
    '<hr><details class="fullCardForm"><summary>Outras opções de cadastro</summary><h3>'+(admin()?'Cadastrar nova versão':'Adicionar à coleção')+'</h3><form id="dexVariant"><label>Idioma<select id="dxLanguage" name="language">'+codes.map(k=>option(k,languages[k]+(!c.names[k]?' · manual':''),code)).join('')+'</select></label><label>Acabamento<select name="finish" id="dxFinish" required><option value="">Consultar…</option></select></label><label class="full" id="customWrap" hidden>Acabamento impresso<input name="custom" maxlength="100"></label>'+select('cond','Conservação',conditions,preset.cond||'NM')+number('qty','Quantidade',1)+(admin()?cash('price','Preço de venda (R$)')+cash('cost','Custo (R$)',null,false)+'<small class="full" id="marginPreview">Preencha preço e custo para calcular a margem bruta.</small>'+fields('location','Localização','','text','','full'):'')+
-   '<small class="full" id="variantSource">Confira a carta física antes de salvar.</small>'+action('Incluir no lote','stage','','full')+(!admin()?action('Marcar no master set','goal','','full')+action('Tenho interesse','interest',c.id,'full'):'')+submit(admin()?'Cadastrar e dar entrada':'Adicionar à coleção')+'</form></details><div class="dexExtras">'+
+   '<small class="full" id="variantSource">Confira a carta física antes de salvar.</small><div id="detailPrice" class="full versionPrice" hidden></div>'+action('Incluir no lote','stage','','full')+(!admin()?action('Marcar no master set','goal','','full')+action('Tenho interesse','interest',c.id,'full'):'')+submit(admin()?'Cadastrar e dar entrada':'Adicionar à coleção')+'</form></details><div class="dexExtras">'+
    (!admin()?action('Adicionar ao deck','incDeck',c.id):'')+action('Consultar MYP Cards','prices',c.id)+'</div><div id="market"></div><div id="dexPrices"></div>')
   const finish=$('#dxFinish'),label=$('#variantSource')
+  const lookup=corpus(c,code)
+  const marketPanelUpdate=marketPanel($('#detailPrice'),c,api.local)
   function fill(choices,source){
    if(!finish.isConnected)return
    finish.innerHTML=(choices.length===1?'':'<option value="">Selecione</option>')+choices.map(t=>option(t,t,'')).join('')
-   if(choices.includes(preset.finish))finish.value=preset.finish;label.textContent=source
+   const own=(admin()?rows:variants).find(x=>x.lang===languages[code]&&choices.includes(x.finish))
+   if(own)finish.value=own.finish
+   else if(choices.includes(preset.finish))finish.value=preset.finish
+   label.textContent=source
   }
   const fallback=()=>{
    if(!finish.isConnected)return
@@ -319,24 +332,23 @@ export function binder(api){
    fill(['A conferir'],'Sem acabamentos documentados disponíveis. Confira a carta física.')
   }
   if(!c.names[code])return fallback()
-  details(c,code).then(data=>{
+  details(c,code).catch(()=>({})).then(async data=>{
    if(!finish.isConnected)return
    rarity=data.rarity||''
    $('#rarity').textContent=[rarity,data.illustrator].filter(Boolean).join(' · ')||'Raridade não informada'
-   const list=variantsFor(data)
+   let list=variantsFor(data)
+   if(!list.some(Boolean))list=alternatives(await lookup)
+   if(!finish.isConnected)return
    if(!list.some(Boolean))return fallback()
    const pricing=()=>{
-    const variant=versionPhoto(c,code,finish.value,data,rows)
-    const frame=$('.detailArt')
-    frame.innerHTML=variant||image?'<img alt="'+e(c.name)+'" src="'+e(variant||image)+'">':''
-    const caption=preview(frame,c,finish.value,variant)
-    $('#detailCaption').textContent=caption
-    label.textContent=(data.offline?'TCGdex · cópia local':'TCGdex')+' · '+caption
+    displayPrint({frame:$('.detailArt'),caption:$('#detailCaption'),note:label,c,code,finish:finish.value,data,lookup,
+     personal:admin()?[]:variants,products:rows,fallback:image})
+    marketPanelUpdate(code,finish.value,lookup)
     const item=data.variants_detailed?.[list.indexOf(finish.value)]?.pricing
     const market=$('#market')
     if(!market)return
     const cm=item?.cardmarket,player=item?.tcgplayer
-    const usd=Object.values(player||{}).find(v=>v?.market)?.market
+    const usd=player?.[({'Holo':'holofoil','Reverse Holo':'reverse-holofoil','Normal':'normal'})[finish.value]]?.market
     const value=(n,unit)=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:unit})
     market.textContent=[cm?.trend?'Tendência Cardmarket '+value(cm.trend,'EUR'):null,usd?'Mercado TCGplayer '+value(usd,'USD'):null].filter(Boolean).join(' · ')
     if(market.textContent)market.textContent+=' · via TCGdex · '+String(cm?.updated||player?.updated||'').slice(0,10)
@@ -457,7 +469,7 @@ export function binder(api){
     if(!qty)return
     if(qty>x.qty-pledged(x)-1)throw Error('Quantidade acima das repetidas livres.')
     const c=d.cards.get(x.id)
-    lines.push({...x,dex:c.id,image:art(c),name:c.name,edition:c.set.name,number:numberOf(c),qty,price:Math.round(+a['v'+i]*100)})
+    lines.push({lang:x.lang,cond:x.cond,finish:x.finish,dex:c.id,image:art(c),name:c.name,edition:c.set.name,number:numberOf(c),qty,price:Math.round(+a['v'+i]*100)})
    })
    if(!lines.length)throw Error('Selecione ao menos uma carta.')
    await commit({type:'offers',buyer:a.buyer,lines})
@@ -483,6 +495,8 @@ export function binder(api){
   }
   const version={lang:languages[a.language],cond:a.cond,finish:a.finish==='*'?a.custom.trim():a.finish}
   if(!version.finish)throw Error('Informe o acabamento.')
+  const exact=$('.detailArt')?.dataset.exact
+  const chosen=corpusUrl(exact)?exact:art(c,a.language)
   if(staging==='goal')return update(n=>{
    const goals=n.goals??=[]
    if(!goals.some(v=>v.dex===c.id&&v.lang===version.lang&&v.finish===version.finish))goals.push({...info,...version})
@@ -490,7 +504,7 @@ export function binder(api){
   if(staging==='stage'){
    preset={code:a.language,cond:a.cond,finish:version.finish}
    const rows=tray()
-   const entry={...info,...version,qty,rarity,location:a.location,price:Math.round(+a.price*100),cost:a.cost?Math.round(+a.cost*100):null,image:art(c,a.language)}
+   const entry={...info,...version,qty,rarity,location:a.location,price:Math.round(+a.price*100),cost:a.cost?Math.round(+a.cost*100):null,image:chosen}
    const existing=rows.find(v=>v.dex===c.id&&label(v)===label(entry)&&(!admin()||v.price===entry.price&&v.cost===entry.cost))
    if(existing)existing.qty+=qty;else rows.push(entry)
    storeTray(rows);dlg.close();go(admin()?'scan':'camera');toast('Incluída no lote · '+sum(rows.map(x=>x.qty))+' cópias');return
@@ -498,13 +512,9 @@ export function binder(api){
   if(admin()){
    const current=products(c.id).find(p=>p.lang===version.lang&&p.cond===version.cond&&p.finish===version.finish)
    if(current)throw Error('Versão já cadastrada. Use Entrada na linha correspondente.')
-   return commit({type:'variant',...info,...version,qty,rarity,location:a.location,price:Math.round(+a.price*100),cost:a.cost===''?null:Math.round(+a.cost*100),image:art(c,a.language)})
+   return commit({type:'variant',...info,...version,qty,rarity,location:a.location,price:Math.round(+a.price*100),cost:a.cost===''?null:Math.round(+a.cost*100),image:chosen})
   }
-  return update(n=>{
-   const x=n.owned.find(y=>y.id===c.id&&y.lang===version.lang&&y.cond===version.cond&&y.finish===version.finish)
-   if(x)x.qty+=qty
-   else n.owned.unshift({id:c.id,...version,qty})
-  },()=>{dlg.close();mode='owned';edition=search=lang='';go('album');toast('Adicionada à sua coleção')})
+  return update(n=>record(n,{dex:c.id,...version,qty,image:chosen}),()=>{dlg.close();mode='owned';edition=search=lang='';go('album');toast('Adicionada à sua coleção')})
  }
  document.addEventListener('input',ev=>{
   if(ev.target.form?.id==='dexVariant'&&$('#marginPreview')){
@@ -533,6 +543,8 @@ export function binder(api){
  })
  document.addEventListener('error',ev=>{
   const img=ev.target
+  if(img instanceof HTMLImageElement&&img.closest('#referenceArt,.detailArt'))return
+  if(img instanceof HTMLImageElement&&corpusUrl(img.src)){img.src='marca.png';return}
   if(img instanceof HTMLImageElement&&img.src.includes('assets.tcgdex.net/')){
    if(img.src.includes('/pt/'))img.src=img.src.replace('/pt/','/en/')
    else if(img.closest('.spread'))img.remove()

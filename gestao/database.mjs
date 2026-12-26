@@ -108,7 +108,7 @@ export async function details(c,lang){
   return data
  }catch(err){
   if(lang==='pt'){
-   const backup=await (sample??=fetch(new URL('print-sample.json?v=foil1',import.meta.url)).then(r=>r.json()))
+   const backup=await (sample??=fetch(new URL('print-sample.json?v=real2',import.meta.url)).then(r=>r.json()))
    if(backup[c.raw])return {...backup[c.raw],id:c.raw,offline:true}
   }
   throw err
@@ -124,12 +124,4 @@ export function variantsFor(data){
   for(const [key,on] of Object.entries(data.variants||{}))if(on===true&&labels[key.toLowerCase()])list.push(labels[key.toLowerCase()])
  }
  return list
-}
-export function versionPhoto(c,code,finish,data,rows){
- const v=data?.variants_detailed?.[variantsFor(data||{}).indexOf(finish)]
- const url=typeof v?.image==='string'?v.image:''
- if(/^https:\/\/assets\.tcgdex\.net\//.test(url)&&url!==data?.image&&url+'/low.webp'!==c.images[code]){
-  return /\.(webp|png|jpg)$/i.test(url)?url:url+'/high.webp'
- }
- return rows.find(x=>x.lang===languages[code]&&x.finish===finish&&x.image?.startsWith('data:image/jpeg;base64,'))?.image
 }

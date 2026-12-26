@@ -1,4 +1,5 @@
-import {operate,pre,expired} from './operations.mjs?v=foil1'
+import {corpusUrl} from './prints.mjs?v=real2'
+import {operate,pre,expired} from './operations.mjs?v=real2'
 export const initial=products=>({rev:0,products,orders:[],lots:[],log:[]})
 export const product=(s,id)=>s.products.find(p=>p.id===Number(id))
 export function reserved(s,id){
@@ -42,7 +43,7 @@ export function apply(before,a,now=Date.now()){
   need(!s.products.some(x=>x.dex===dex&&x.lang===lang&&x.finish===finish&&x.cond===cond),'Versão já cadastrada. Use a entrada no estoque.')
   const cost=a.cost===null?null:number(a.cost,0)
   const image=String(a.image||'')
-  need(!image||/^https:\/\/assets\.tcgdex\.net\/[a-zA-Z0-9./_%!~-]+\/low\.webp$/.test(image)||/^fotos\/\d+\.(jpg|png|avif|webp)$/.test(image),'Imagem inválida.')
+  need(!image||corpusUrl(image)||/^https:\/\/assets\.tcgdex\.net\/[a-zA-Z0-9./_%!~-]+\/low\.webp$/.test(image)||/^fotos\/\d+\.(jpg|png|avif|webp)$/.test(image),'Imagem inválida.')
   const sku='MX-V'+id
   need(!s.products.some(x=>x.sku.toUpperCase()===sku),'SKU reservado em uso.')
   p={id:1000000+id,dex,lang,finish,cond,image,sku,cat:['Cartas Avulsas'],stock:'Cadastro',name:text(a.name,210),edition:text(a.edition),number:text(a.number),rarity:String(a.rarity||'').slice(0,120),price:number(a.price),cost,q:number(a.qty,0,99999),location:String(a.location||'').slice(0,80)}

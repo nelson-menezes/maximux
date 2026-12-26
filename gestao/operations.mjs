@@ -1,4 +1,5 @@
-import {idOf} from './database.mjs?v=foil1'
+import {corpusUrl} from './prints.mjs?v=real2'
+import {idOf} from './database.mjs?v=real2'
 export const day=86400000
 export const pre=p=>p.cat.includes('Pré Venda')
 export const digital=p=>p.id===122||p.cat.some(c=>/código/i.test(c))
@@ -68,7 +69,7 @@ export function operate(s,a,{need,text,number,now,id,log,free,product}){
    const pid=2000000+id*10000+s.products.length,sku='MX-C'+pid
    need(!s.products.some(x=>x.sku===sku),'SKU em uso.')
    const image=String(v.image||'')
-   need(!image||/^(https:\/\/assets\.tcgdex\.net\/|fotos\/)/.test(image),'Imagem inválida')
+   need(!image||corpusUrl(image)||/^(https:\/\/assets\.tcgdex\.net\/|fotos\/)/.test(image),'Imagem inválida')
    item={id:pid,cat:['Cartas Avulsas'],price,cost,sku,q:0,image,hidden:!price||v.finish==='A conferir',location:String(v.location||''),rarity:String(v.rarity||'')}
    for(const k of ['dex','lang','finish','cond','name','edition','number'])item[k]=text(v[k],210)
    s.products.unshift(item)
