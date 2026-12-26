@@ -9,7 +9,7 @@ export const total=o=>sum(o.lines.map(l=>l.amount))
 export const balance=(s,buyer)=>sum((s.ledger||[]).filter(x=>x.buyer===buyer).map(x=>x.amount))
 export const pending=o=>o.lines.some(l=>l.wait>0)
 export const expired=o=>!o.status&&o.expires&&o.expires<=Date.now()
-export const variant=(p,v)=>idOf(p)===v.dex&&p.lang===v.lang&&p.cond===v.cond&&p.finish===v.finish
+export const variant=(p,v)=>idOf(p)===v.dex&&p.lang===v.lang&&p.cond===v.cond&&(p.finish||'A conferir')===v.finish
 export const personalSeed=({album,samples,decks})=>({rev:0,active:0,decks:[decks[0]],owned:[...album,...samples.slice(0,5)].map((c,i)=>({id:c.dex,lang:c.lang,qty:i%7===0?3:1,cond:'NM',finish:i>=29?'Holo':'Normal'})).filter((v,i,a)=>a.findIndex(x=>x.id===v.id)===i)})
 export function demoState(products,{samples},now=Date.now()){
  const s={rev:500,products:structuredClone(products),orders:[],lots:[],log:[],offers:[],breaks:[],purchases:[],ledger:[],interests:[],expenses:[]}
@@ -62,16 +62,20 @@ export function operate(s,a,{need,text,number,now,id,log,free,product}){
  const get=pid=>product(s,pid)
  const p=get(a.pid)
  function receive(v,qty,cost,price){
-  number(qty,1,9999);number(price);if(cost!=null)number(cost,0)
+  number(qty,1,9999);number(price,v.intake?0:1);if(cost!=null)number(cost,0)
   let item=s.products.find(x=>variant(x,v))
   if(!item){
    const pid=2000000+id*10000+s.products.length,sku='MX-C'+pid
    need(!s.products.some(x=>x.sku===sku),'SKU em uso.')
    const image=String(v.image||'')
    need(!image||/^(https:\/\/assets\.tcgdex\.net\/|fotos\/)/.test(image),'Imagem inválida')
-   item={id:pid,cat:['Cartas Avulsas'],price,cost,sku,q:0,image,location:String(v.location||''),rarity:String(v.rarity||'')}
+   item={id:pid,cat:['Cartas Avulsas'],price,cost,sku,q:0,image,hidden:!price||v.finish==='A conferir',location:String(v.location||''),rarity:String(v.rarity||'')}
    for(const k of ['dex','lang','finish','cond','name','edition','number'])item[k]=text(v[k],210)
    s.products.unshift(item)
+  }
+  if(v.intake&&v.photoRef){
+   need(/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(v.photoRef)&&v.photoRef.length<350000,'Foto de referência inválida.')
+   item.image=v.photoRef
   }
   need(item.q!=null,'Conte primeiro o saldo de '+item.name)
   if(cost!=null)item.cost=item.q&&item.cost!=null?Math.round((item.cost*item.q+qty*cost)/(item.q+qty)):cost

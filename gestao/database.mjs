@@ -91,11 +91,45 @@ export async function refresh(force=false){
  })().finally(()=>checking=null)
  return checking
 }
+// Details must always belong to the selected language and printing.
+const memo=new Map()
+let sample
 export async function details(c,lang){
- const code=Object.hasOwn(c.names,lang)?lang:Object.keys(c.names)[0]
- const r=await fetch(base+code+'/cards/'+encodeURIComponent(c.raw),{signal:AbortSignal.timeout(8500)})
- if(!r.ok)throw Error('Sem ficha detalhada')
- const data=await r.json()
- if(data.id!==c.raw)throw Error('Ficha incorreta')
- return data
+ if(!Object.hasOwn(c.names,lang))throw Error('Idioma não catalogado')
+ const url=base+lang+'/cards/'+encodeURIComponent(c.raw)
+ const cached=memo.get(url)
+ if(cached&&Date.now()-cached.time<3600000)return cached.data
+ try{
+  const r=await fetch(url,{signal:AbortSignal.timeout(5000)})
+  if(!r.ok)throw Error('Sem ficha detalhada')
+  const data=await r.json()
+  if(data.id!==c.raw)throw Error('Ficha incorreta')
+  memo.set(url,{time:Date.now(),data})
+  return data
+ }catch(err){
+  if(lang==='pt'){
+   const backup=await (sample??=fetch(new URL('print-sample.json',import.meta.url)).then(r=>r.json()))
+   if(backup[c.raw])return {...backup[c.raw],id:c.raw,offline:true}
+  }
+  throw err
+ }
+}
+export function variantsFor(data){
+ const labels={normal:'Normal',holo:'Holo',reverse:'Reverse Holo','reverse holo':'Reverse Holo',firstedition:'1ª edição',wpromo:'W Promo'}
+ const list=(data.variants_detailed||[]).map(v=>[
+  labels[v.type?.toLowerCase()]||v.type,v.subtype,v.foil,v.pattern,
+  ...(Array.isArray(v.stamp)?v.stamp:[v.stamp]),/^(standard|padrão)$/i.test(v.size)?'':v.size
+ ].filter(t=>typeof t==='string'&&t).join(' · '))
+ if(!list.some(Boolean)){
+  for(const [key,on] of Object.entries(data.variants||{}))if(on===true&&labels[key.toLowerCase()])list.push(labels[key.toLowerCase()])
+ }
+ return list
+}
+export function versionPhoto(c,code,finish,data,rows){
+ const v=data?.variants_detailed?.[variantsFor(data||{}).indexOf(finish)]
+ const url=typeof v?.image==='string'?v.image:''
+ if(/^https:\/\/assets\.tcgdex\.net\//.test(url)&&url!==data?.image&&url+'/low.webp'!==c.images[code]){
+  return /\.(webp|png|jpg)$/i.test(url)?url:url+'/high.webp'
+ }
+ return rows.find(x=>x.lang===languages[code]&&x.finish===finish&&x.image?.startsWith('data:image/jpeg;base64,'))?.image
 }

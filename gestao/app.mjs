@@ -49,7 +49,7 @@ async function commit(a){
  a.rev=s.rev
  if(local){const res=await fetch('/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)}),obj=await res.json();if(!res.ok)throw Error(obj.error);s=obj}
  else await navigator.locks.request(key,()=>{const next=apply(read(),a);localStorage.setItem(key,JSON.stringify(next));s=next})
- dlg.close();render();toast(demo?'Salvo na demonstração':'Salvo no piloto')
+ dlg.close();render();if(!a.silent)toast(demo?'Salvo na demonstração':'Salvo no piloto')
 }
 window.onstorage=ev=>{if(!local&&ev.key===key&&!dlg.open){s=read();render()}}
 let installPrompt
@@ -61,10 +61,10 @@ async function install(){
  modal('Instalar MaximuX','<img width="64" alt="" src="../img/app-180.png"><p>'+(ios?'Abra o link no Safari. Toque em Compartilhar → Adicionar à Tela de Início → Adicionar.':'Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial, se disponível.')+'</p><p>O piloto precisa de internet e pode abrir com dados separados do navegador.</p>'+b('Copiar link','copy'))
 }
 const persist=()=>localStorage.setItem(bagKey,JSON.stringify(bag))
-const library=binder({shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag,compare})
+const library=binder({stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag,compare})
 paths.pos=paths.orders;paths.catalogue=paths.report;paths.offers=paths.orders
 Object.assign(paths,{dashboard:paths.report,shipping:paths.stock,purchases:paths.orders,breaks:paths.stock,clients:'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',finance:paths.price,settings:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M10 15v6'})
-const menu={dashboard:'Visão geral',pos:'Balcão',orders:'Pedidos',shipping:'Expedição',stock:'Estoque',scan:'Scanner em lote',catalogue:'Catálogo de cartas',purchases:'Compras e pré-venda',offers:'Recompra',lots:'Leilões',breaks:'Box Break',clients:'Clientes e créditos',price:'Preços',finance:'Financeiro',report:'Indicadores',log:'Movimentações',settings:'Preferências'}
+const menu={dashboard:'Visão geral',pos:'Balcão',orders:'Pedidos',shipping:'Expedição',stock:'Estoque',scan:'Adicionar carta',catalogue:'Catálogo de cartas',purchases:'Compras e pré-venda',offers:'Recompra',lots:'Leilões',breaks:'Box Break',clients:'Clientes e créditos',price:'Preços',finance:'Financeiro',report:'Indicadores',log:'Movimentações',settings:'Preferências'}
 const themePick=()=>'<select aria-label="Visual" class="theme" id="theme">'+['01 · Arena','02 · Original','03 · Atelier'].map((t,j)=>'<option value="'+(j+1)+'" '+(+theme===j+1?'selected':'')+'>'+t+'</option>').join('')+'</select>'
 const brand=()=>'<div class="brand" data-act="go" data-id="'+home+'"><img src="marca.png" alt="">MaximuX<i>TCG</i></div>'
 const heading=(t,a='',sub='')=>'<div class="pageTitle"><div><h1>'+t+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="actions">'+a+'</div></div>'
@@ -94,7 +94,7 @@ const metrics=rows=>'<div class="metrics">'+rows.map(([a,t,m])=>'<div><span clas
 const tools=()=>'<div class="tools"><input type="search" id="query" placeholder="Nome, SKU, edição ou número" value="'+e(query)+'"><select id="cat" aria-label="Categoria"><option value="">Categorias</option>'+opts(cats(),cat)+'</select><select id="filter" aria-label="Situação"><option value="">Todos os saldos</option>'+opts(view==='pos'?['Disponíveis','Físico livre','Códigos digitais','Cotas de pré-venda']:view==='shop'?['Disponíveis','Sem saldo']:['Disponíveis','Físico livre','Códigos digitais','Cotas de pré-venda','Encomendas','A conferir','Baixo estoque','Sem saldo','Saldo desconhecido','Reservados','Revisar cadastro','Com referência','Ocultos'],filter)+'</select></div>'
 function inventory(){
  let a=s.products
- return heading('Estoque',b(icon('scan')+' Capturar carta','go','scan')+b(icon('plus')+' Novo produto','edit',0,'primary'),'Catálogo da MaximuX · '+a.length+' produtos')+ops.inventory()+'<div class="panel">'+tools()+'<div id="rows" class="'+(view==="stock"?"stockTable":"priceTable")+'"></div></div>'+b(icon('down')+' Exportar seleção','csv')+'<p>Os saldos iniciais vêm da vitrine pública. Encomendas sem contagem ficam fora do disponível. Alterações não afetam a loja real.</p>'
+ return heading('Estoque',b(icon('scan')+' Adicionar carta','go','scan')+b(icon('plus')+' Novo produto','edit',0,'primary'),'Catálogo da MaximuX · '+a.length+' produtos')+ops.inventory()+'<div class="panel">'+tools()+'<div id="rows" class="'+(view==="stock"?"stockTable":"priceTable")+'"></div></div>'+b(icon('down')+' Exportar seleção','csv')+'<p>Os saldos iniciais vêm da vitrine pública. Encomendas sem contagem ficam fora do disponível. Alterações não afetam a loja real.</p>'
 }
 function filtered(){return s.products.filter(p=>(!cat||p.cat.includes(cat))&&norm([p.name,p.sku,p.edition,p.number,p.lang,p.finish,p.cond,p.location,...p.cat].join(' ')).includes(norm(query))&&(!filter||({'Físico livre':!digital(p)&&!pre(p)&&avail(p)>0,'Códigos digitais':digital(p),'Cotas de pré-venda':pre(p),'Encomendas':p.stock==='Encomenda','A conferir':p.flag||p.q==null,'Disponíveis':avail(p)>0,'Baixo estoque':avail(p)>0&&avail(p)<=threshold(s,p),'Sem saldo':avail(p)===0,'Saldo desconhecido':p.q==null,'Reservados':held(p)>0,'Revisar cadastro':p.flag,'Com referência':p.quote,'Ocultos':p.hidden})[filter]))}
 const table=(labels,rows)=>'<div class="table"><table><thead><tr>'+labels.map(l=>'<th>'+l+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
@@ -294,7 +294,10 @@ document.addEventListener('change',async ev=>{
  if(t.id==='pid')t.form.elements.open.value=val(goods(t.value).price)
  if(t.files?.length){
   const url=URL.createObjectURL(t.files[0])
-  try{if(t.id==='scanFile'||t.id==='takePhoto') {await library.scan(url);t.value=''}
+  try{if(['scanFile','takePhoto','nextPhoto'].includes(t.id)){
+   if(t.id==='nextPhoto')dlg.close()
+   await library.scan(url);t.value=''
+  }
   if(t.id==='photo'){let i=await imageFrom(url),c=document.createElement('canvas'),scale=Math.min(1,540/Math.max(i.width,i.height));c.width=i.width*scale;c.height=i.height*scale;c.getContext('2d').drawImage(i,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.8);$('#photoState').textContent='Foto pronta para salvar.'}
   }catch{error(Error('Não consegui ler a imagem. Use JPG ou PNG.'))}finally{URL.revokeObjectURL(url)}
  }

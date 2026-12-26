@@ -43,7 +43,7 @@ export function workspace(api){
    [s.products.filter(low).length,'Estoque baixo','stock','Repor'],
    [s.products.filter(x=>x.flag||x.q==null).length,'Cadastros para conferir','audit','Saldo ou ficha']
   ]
-  return heading('Visão geral',b('Escanear lote','go','scan')+b('+ Nova venda','go','pos','primary'),'Últimos 30 dias · '+orders.length+' pedidos pagos')+
+  return heading('Visão geral',b('Adicionar carta','go','scan')+b('+ Nova venda','go','pos','primary'),'Últimos 30 dias · '+orders.length+' pedidos pagos')+
    metrics([['Vendas',money(gross),'Inclui crédito da loja'],['Lucro bruto¹',money(gain),gross?'Margem de '+(gain/gross*100).toFixed(1).replace('.',',')+'%':'Sem vendas'],['Despesas',money(expense(since)),'Operacionais'],['A receber',money(value(open)),open.length+' reservas']])+
    '<div class="duo">'+box('Histórico de vendas','<p>Períodos de 30 dias até a data indicada</p>'+chart+'<div class="legend"><span>Vendas</span><span>Lucro bruto positivo</span></div><hr>'+line('Resultado estimado¹','<b>'+money(gain-expense(since))+'</b>')+b('Ver financeiro','go','finance','bare'))+
    box('Para resolver',tasks.map(([n,t,v,h])=>b('<strong>'+n+'</strong><span class="grow">'+t+'</span><small>'+h+' ›</small>',v==='stock'||v==='audit'?'review':'go',v==='stock'?t:v==='audit'?'A conferir':v,'task')).join(''))+'</div>'+

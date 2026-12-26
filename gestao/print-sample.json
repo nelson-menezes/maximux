@@ -1,0 +1,213 @@
+{
+ "sv08.5-025": {
+  "variants": {
+   "firstEdition": false,
+   "holo": true,
+   "normal": false,
+   "reverse": true,
+   "wPromo": false
+  },
+  "variants_detailed": [
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "variantId": "cm4kqul3x1bwlz1f"
+   },
+   {
+    "type": "Holo",
+    "size": "Padrão",
+    "variantId": "jr7oetx1mqug9"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "foil": "Poké Bola",
+    "variantId": "3739bbtj3i910y5ynn9xc6ryf"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "foil": "Master Bola",
+    "variantId": "2asus05yghmpd1ud1sdmlq3as4e"
+   },
+   {
+    "type": "Holo",
+    "size": "Padrão",
+    "foil": "Cosmos",
+    "variantId": "5zs5af49g93yryvw1ftj"
+   }
+  ]
+ },
+ "me05-093": {
+  "variants": {
+   "firstEdition": false,
+   "holo": true,
+   "normal": false,
+   "reverse": false,
+   "wPromo": false
+  },
+  "variants_detailed": [
+   {
+    "type": "Holo",
+    "size": "Padrão",
+    "variantId": "jr7oetx1mqug9"
+   }
+  ]
+ },
+ "me02.5-001": {
+  "variants": {
+   "firstEdition": false,
+   "holo": false,
+   "normal": true,
+   "reverse": true,
+   "wPromo": false
+  },
+  "variants_detailed": [
+   {
+    "type": "Normal",
+    "size": "Padrão",
+    "variantId": "endfynwn4n10gzq"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "foil": "Poké Bola",
+    "variantId": "3739bbtj3i910y5ynn9xc6ryf"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "foil": "Energia",
+    "variantId": "3wehmjjju11cdaad92gj82f"
+   }
+  ]
+ },
+ "sv03.5-001": {
+  "variants": {
+   "firstEdition": false,
+   "holo": false,
+   "normal": true,
+   "reverse": true,
+   "wPromo": false
+  },
+  "variants_detailed": [
+   {
+    "type": "Normal",
+    "size": "Padrão",
+    "variantId": "endfynwn4n10gzq"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "variantId": "cm4kqul3x1bwlz1f"
+   },
+   {
+    "type": "Normal",
+    "size": "Padrão",
+    "stamp": [
+     "Logo da coleção"
+    ],
+    "variantId": "3takscxpcqodqyjzqnsbuwq6"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "foil": "Cosmos",
+    "variantId": "3ts5hd5swdcuwzv63t639rp"
+   }
+  ]
+ },
+ "me05-062": {
+  "variants": {
+   "firstEdition": false,
+   "holo": true,
+   "normal": true,
+   "reverse": true,
+   "wPromo": false
+  },
+  "variants_detailed": [
+   {
+    "type": "Holo",
+    "size": "Padrão",
+    "variantId": "jr7oetx1mqug9"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "variantId": "cm4kqul3x1bwlz1f"
+   },
+   {
+    "type": "Normal",
+    "size": "Padrão",
+    "variantId": "endfynwn4n10gzq"
+   }
+  ]
+ },
+ "me01-001": {
+  "variants": {
+   "firstEdition": false,
+   "holo": false,
+   "normal": true,
+   "reverse": true,
+   "wPromo": false
+  },
+  "variants_detailed": [
+   {
+    "type": "Normal",
+    "size": "Padrão",
+    "variantId": "endfynwn4n10gzq"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "variantId": "cm4kqul3x1bwlz1f"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "stamp": [
+     "30th-pokeday"
+    ],
+    "foil": "league",
+    "variantId": "ldv8hlpl7bg4o9emw8c2q1slr9vasg8wp9b"
+   }
+  ]
+ },
+ "sv08-001": {
+  "variants": {
+   "firstEdition": false,
+   "holo": false,
+   "normal": true,
+   "reverse": true,
+   "wPromo": false
+  },
+  "variants_detailed": [
+   {
+    "type": "Normal",
+    "size": "Padrão",
+    "variantId": "endfynwn4n10gzq"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "variantId": "cm4kqul3x1bwlz1f"
+   }
+  ]
+ },
+ "me02.5-269": {
+  "variants": {
+   "firstEdition": false,
+   "holo": true,
+   "normal": false,
+   "reverse": false,
+   "wPromo": false
+  },
+  "variants_detailed": [
+   {
+    "type": "Holo",
+    "size": "Padrão",
+    "variantId": "jr7oetx1mqug9"
+   }
+  ]
+ }
+}

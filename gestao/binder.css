@@ -76,3 +76,166 @@
 #cropTools input,#lookupCard{width:100%;accent-color:var(--accent);font-size:16px}
 #sample:not(:empty){display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:16px}
 #matches .line,#lookupList .line{justify-content:space-between}
+
+/* Cadastro de cartas */
+.scanHome{max-width:855px;margin:0 auto}
+.scanTop,.scanButtons,.scanMore,.pickPhoto,.scanCorrection,.scanSteps,.scanSteps li,.scanCount,.scanDivider,.scanSuccess small{display:flex;align-items:center;gap:8px}
+.scanTop,.scanMore,.scanCorrection{justify-content:space-between}
+.scanTop button.bare{padding-inline:0}
+.scanBody{display:grid;grid-template-columns:45% 55%;border-radius:18px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+.scanOptions{padding:34px;min-width:0;align-self:center}
+.scanOptions h1{font-size:clamp(25px,2.8vw,34px)}
+.scanOptions>p{margin:6px 0 22px}
+.scanSteps{list-style:none;padding:0;margin:18px auto;max-width:480px;gap:0}
+.scanSteps li{color:var(--mut);font-size:13px;font-weight:600;gap:7px;min-width:0}
+.scanSteps li+li{flex:1}
+.scanSteps li+li:before{content:"";height:1px;flex:1;background:var(--line);margin-left:7px}
+.scanSteps i,.addedArt i{font-style:normal;font-size:12px;display:grid;place-items:center;border-radius:50%;height:25px;width:25px;background:var(--shade);color:var(--mut);flex:none}
+.scanSteps .now,.scanSteps .done{color:var(--accent)}
+.scanSteps .now i,.scanSteps .done i,.addedArt i{background:var(--accent);color:var(--on)}
+.scanArt{position:relative;isolation:isolate;background:radial-gradient(ellipse,#5b4a81 0%,#2b2144 55%,#1d172d);display:grid;place-items:center;min-height:400px;overflow:hidden}
+body[data-theme="2"] .scanArt{background:radial-gradient(ellipse,#793635,#36191b 60%,#1d1314)}
+body[data-theme="3"] .scanArt{background:radial-gradient(ellipse,#246c62,#13433e 60%,#0d3434)}
+.scanArt:before{position:absolute;content:"";inset:0;z-index:-1;background:radial-gradient(circle,#fff2 1px,transparent 1.3px) 0 0/12px 12px;mask-image:linear-gradient(125deg,black,transparent 65%,black)}
+.finder{width:56%;aspect-ratio:.75;position:relative;display:grid;place-items:center}
+.finder:before{content:"";position:absolute;inset:0;--frame:linear-gradient(var(--pop) 0 0);background:var(--frame) left top,var(--frame) right top,var(--frame) left bottom,var(--frame) right bottom,var(--frame) left top,var(--frame) right top,var(--frame) left bottom,var(--frame) right bottom;background-repeat:no-repeat;background-size:22px 3px,22px 3px,22px 3px,22px 3px,3px 22px,3px 22px,3px 22px,3px 22px;pointer-events:none}
+.finder #sample:not(:empty){margin:0;position:absolute;inset:8%;display:grid;align-items:center;justify-items:center}
+.finder #sample :is(img,canvas){width:100%;height:100%;object-fit:contain;position:absolute;max-height:none;margin:0;border-radius:6%;filter:drop-shadow(0 8px 13px #09031770)}
+.scanHome.isReading .sweep{position:absolute;top:20%;width:62%;height:2px;background:var(--pop);box-shadow:0 0 14px var(--pop);animation:readCard 1.25s ease-in-out infinite alternate}
+@keyframes readCard{to{top:80%}}
+@media(prefers-reduced-motion:reduce){.isReading .sweep{animation:none!important}}
+#scanStatus:not(:empty){position:absolute;bottom:9px;border-radius:8px;background:#101019e8;color:white;font-size:12px;padding:6px 12px;max-width:96%;text-align:center}
+.scanButtons{flex-wrap:wrap}
+.pickPhoto,.scanButtons button{justify-content:center;position:relative;min-height:48px;padding:10px 12px;border-radius:10px;font-weight:650;font-size:15px;cursor:pointer;flex:1;white-space:nowrap}
+.pickPhoto:not(.primary){border:1px solid var(--line)}
+.pickPhoto:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.pickPhoto input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.scanButtons .primary{flex-basis:100%;font-size:16px}
+.scanOptions .scanButtons .primary{flex-basis:100%}
+.scanDivider{font-size:12px;color:var(--mut);gap:14px;margin:15px 0}
+.scanDivider:before,.scanDivider:after{content:"";flex:1;height:1px;background:var(--line)}
+.scanSearch{position:relative}
+.scanSearch svg{position:absolute;left:13px;top:13px;color:var(--mut)}
+.scanSearch input{padding-left:40px;height:45px}
+.scanMore{font-size:13px;flex-wrap:wrap;margin-top:8px}
+.scanMore .bare{padding-inline:0}
+.scanMore details{margin:8px 0;color:var(--mut)}
+.scanMore details[open]{flex-basis:100%}
+.scanMore label{display:block;margin-top:12px}
+.scanMore input{vertical-align:middle}
+.scanHome .scanFoot{font-size:12px;text-align:center;margin:14px 0}
+.scanOptions #matches:not(:empty){margin-top:14px}
+.pickMatch{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;text-align:left;gap:12px;white-space:normal;padding:7px 9px;margin:7px 0}
+.pickMatch small{display:block;color:var(--mut);margin-top:4px;font-weight:400}
+.pickArt img{width:46px;display:block;border-radius:3px}
+.pickMatch strong{color:var(--accent);font-size:24px}
+dialog:has(.quickReview){width:min(94vw,450px);padding:20px}
+dialog:has(.quickReview) .between:first-child{flex-wrap:nowrap;margin:0}
+.quickReview .scanSteps{margin:14px 0 20px}
+#dexQuick [hidden]{display:none}
+#dexQuick{gap:12px}
+.scanID{display:grid;grid-template-columns:43% minmax(0,1fr);align-items:center;gap:20px;margin:2px 0 6px}
+.focusCard img,.addedArt img{width:100%;border-radius:5%;display:block;box-shadow:0 6px 15px #04031736}
+.scanName{overflow-wrap:anywhere}
+.scanName h3,.scanSuccess h3{font-size:22px;line-height:1.1;letter-spacing:-.6px}
+.scanName p{margin:6px 0 4px;font-size:13px}
+.scanName strong{color:var(--accent);font-size:15px}
+.scanCount{margin:16px 0 6px;gap:0;border:1px solid var(--line);border-radius:9px;width:fit-content;max-width:100%;overflow:hidden;background:var(--bg)}
+.scanCount button{width:42px;height:42px;background:transparent;border:0;border-radius:0;font-size:21px;font-weight:500;padding:0}
+#dexQuick .scanCount input{width:52px;flex:1;min-width:25px;padding:0;margin:0;font-weight:700;text-align:center;font-size:18px;background:none;border:0;appearance:textfield}
+.scanCount input::-webkit-inner-spin-button,.scanCount input::-webkit-outer-spin-button{appearance:none}
+.scanCorrection{margin:-6px 0 0;border-bottom:1px solid var(--line);padding-bottom:6px}
+.scanCorrection button{font-size:13px;padding:5px 0}
+.quickCTA button,.quickOpen{width:100%;padding:14px;min-height:49px;font-size:16px}
+#dexQuick :is(input,select){width:100%;font-size:16px;max-width:100%;padding:10px 8px}
+#dexQuick input:read-only{color:var(--mut);background:var(--shade)}
+#dexQuick .moreStock{font-size:13px;margin:0}
+.moreStock>div{display:flex;gap:10px;padding-top:10px}
+#saleHelp{margin-top:-5px}
+.scanSuccess{text-align:center}
+.addedArt{width:120px;position:relative;margin:24px auto}
+.addedArt i{position:absolute;right:-12px;bottom:-10px;width:42px;height:42px;border:4px solid var(--panel)}
+.scanSuccess small{justify-content:center;margin:5px 0 18px}
+.scanSuccess>.bare{margin-top:8px}
+.cardActions{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);min-width:0}
+.cardActions .dexTile{border:0;flex:1}
+.cardActions .tileAdd{margin:0 8px 8px;background:var(--soft);border:0;color:var(--accent);font-size:13px;gap:5px;padding:9px 4px}
+@media(max-width:740px){
+ .scanHome{max-width:460px}
+ .scanBody{display:block}
+ .scanArt{min-height:0;height:clamp(160px,25vh,215px)}
+ .finder{width:auto;height:87%}
+ .scanOptions{padding:17px}
+ .scanOptions>p{font-size:13px;margin:4px 0 13px}
+ .scanDivider{margin:10px 0}
+ .scanSteps{margin:10px 0 14px}
+ .scanSteps li{font-size:12px;gap:4px}
+ .scanSteps li+li:before{margin-left:4px}
+ .scanSteps li i{width:21px;height:21px;font-size:11px}
+ .scanSteps i svg{width:14px}
+ .scanTop .bare{padding:2px 0}
+ .scanOptions .pickPhoto,.scanOptions .scanButtons .primary{min-height:45px;flex-basis:auto;font-size:14px;padding:9px 5px;gap:5px}
+ .scanOptions .scanButtons{display:grid;grid-template-columns:1fr 1fr}
+ .scanOptions .pickPhoto svg{width:16px}
+ .scanOptions .scanMore{font-size:12px}
+ dialog:has(.quickReview){padding:16px}
+ .scanID{gap:14px}
+ .scanName h3{font-size:19px}
+ .scanCount{margin-top:12px}
+ .scanCount button{width:38px;height:38px}
+ .scanSuccess .scanButtons{flex-direction:column;align-items:stretch}
+ .scanSuccess .scanButtons .primary{flex-basis:auto}
+}
+@media(max-width:375px){
+ .scanOptions{padding:12px}
+ .scanOptions .pickPhoto,.scanOptions .scanButtons .primary{font-size:13px}
+ .scanSteps li{font-size:11px}
+ .scanName h3{font-size:17px}
+ .scanCount button{width:34px}
+}
+.scanArt{display:flex;align-items:center;justify-content:center}
+.scanArt .sweep,#scanStatus{position:absolute}
+.photoPair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.photoPair figure{display:flex;flex-direction:column;align-items:center;margin:0;min-width:0}
+.photoPair figcaption{font-size:12px;color:var(--mut);margin-top:6px}
+.photoPair .focusCard,.photoPair canvas{display:block;max-width:100%;height:clamp(132px,21vh,192px);aspect-ratio:.72;border-radius:8px;background:var(--shade);object-fit:contain}
+.photoPair .focusCard img{height:100%;object-fit:contain}
+.scanID.hasPhoto{display:block;margin:0}
+.scanID.hasPhoto .scanName{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center}
+.scanID.hasPhoto h3,.scanID.hasPhoto p,.scanID.hasPhoto strong{grid-column:1;margin:0}
+.scanID.hasPhoto .scanCount{grid-column:2;grid-row:1/3;margin:0}
+.scanID.hasPhoto #stockNow{grid-column:2;grid-row:3;text-align:center}
+#dexQuick label:has(select[name=cond]):not(:has(~#saleLabel)){grid-column:1/-1}
+#dexQuick label:has(select[name=cond]) select{font-size:14px}
+#dexQuick label.hasChoices{display:none}
+#dexQuick label:has(+.hasChoices){grid-column:1/-1}
+.printChoices{display:flex;flex-wrap:wrap;gap:6px}
+.printChoices:empty{display:none}
+.printChoices:before{content:"Acabamento";font-weight:600;font-size:13px;flex-basis:100%}
+.printChoices button{font-size:13px;white-space:normal;border-radius:9px;padding:8px 10px;min-height:38px}
+.printChoices button[aria-pressed=true]{color:var(--accent);background:var(--soft);border-color:var(--accent)}
+.printChoices i{display:block;width:16px;height:21px;background:var(--shade);border-radius:3px;border:1px solid var(--mut);position:relative;flex:none}
+.printChoices .reverse,.printChoices .holo:before{background:linear-gradient(135deg,#8ee7ff,#b8abff,#ffdaaf,#84ffce)}
+.printChoices i:before{content:"";position:absolute;inset:3px 2px 8px;background:var(--mut);border-radius:1px}
+.printChoices .reverse:before{background:var(--shade)}
+#printNote{font-size:12px;line-height:1.3;color:var(--mut)}
+.quickCTA{position:sticky;bottom:-1px;padding-block:4px;background:var(--panel);z-index:1}
+#dexQuick:has(.photoPair){gap:9px}
+@media(max-height:780px){
+ .quickReview .scanSteps{margin:10px 0 12px}
+ .photoPair .focusCard,.photoPair canvas{height:142px}
+ .scanID.hasPhoto h3{font-size:17px}
+ .scanCorrection{margin:0;padding:0}
+ .scanName p{font-size:12px}
+}
+#dexQuick #saveRef{display:flex;gap:8px;align-items:center;font-size:12px}
+#dexQuick #saveRef[hidden]{display:none}
+#dexQuick #saveRef input{width:17px;height:17px;margin:0}
+.printChoices:before{content:"Escolha o acabamento"}
+.quickReview:has(.printChoices button) .scanSteps{margin-bottom:10px}
+.photoPair figure{cursor:zoom-in}
+.photoPair:has(.enlarged){grid-template-columns:1fr}
+.photoPair:has(.enlarged) figure:not(.enlarged){display:none}
+.photoPair figure.enlarged{cursor:zoom-out}
+.photoPair figure.enlarged :is(canvas,.focusCard){height:min(56vh,105vw)}
+.photoPair figure.enlarged figcaption:after{content:" · Toque para reduzir"}
