@@ -18,7 +18,25 @@ export function apply(before,a,now=Date.now()){
   s.orders.unshift({id,lines,buyer,channel,lot,time:now})
   for(const line of lines)log('Reserva',product(s,line.pid),0,'Pedido #'+id+' · '+line.qty+' un.')
  }
- if(a.type==='product'){
+ if(a.type==='offer'){
+  const offer={id,time:now,qty:number(a.qty,1,9999),price:number(a.price),buyer:text(a.buyer,60)}
+  for(const k of ['dex','name','edition','number','lang','finish','cond'])offer[k]=text(a[k],210)
+  ;(s.offers??=[]).unshift(offer)
+ }else if(a.type==='review'){
+  const offer=s.offers?.find(o=>o.id===a.id)
+  need(offer&&!offer.status,'Proposta já avaliada.')
+  offer.status=a.approve?'A conferir':'Recusada'
+ }else if(a.type==='variant'){
+  const dex=text(a.dex),lang=text(a.lang),finish=text(a.finish),cond=text(a.cond)
+  need(!s.products.some(x=>x.dex===dex&&x.lang===lang&&x.finish===finish&&x.cond===cond),'Versão já cadastrada. Use a entrada no estoque.')
+  const cost=a.cost===null?null:number(a.cost,0)
+  const image=String(a.image||'')
+  need(!image||/^https:\/\/assets\.tcgdex\.net\/[a-zA-Z0-9./_%!~-]+\/low\.webp$/.test(image)||/^fotos\/\d+\.(jpg|png|avif|webp)$/.test(image),'Imagem inválida.')
+  const sku='MX-V'+id
+  need(!s.products.some(x=>x.sku.toUpperCase()===sku),'SKU reservado em uso.')
+  p={id:1000000+id,dex,lang,finish,cond,image,sku,cat:['Cartas Avulsas'],stock:'Cadastro',name:text(a.name,210),edition:text(a.edition),number:text(a.number),rarity:String(a.rarity||'').slice(0,120),price:number(a.price),cost,min:1,q:number(a.qty,0,99999),location:String(a.location||'').slice(0,80)}
+  s.products.unshift(p);log('Cadastro',p,p.q,sku+' · '+finish)
+ }else if(a.type==='product'){
   let creating=!p
   if(creating){need(!a.pid,'Produto inválido');p={id:1000000+id,q:number(a.qty,0,9999999),stock:'Cadastro',cat:[],image:''};s.products.unshift(p)}
   let prev=p.price,sku=text(a.sku,55)
@@ -27,6 +45,7 @@ export function apply(before,a,now=Date.now()){
   for(const k of ['edition','number','lang','cond','location','rarity','finish'])p[k]=String(a[k]||'').slice(0,120)
   p.cat=[...new Set([text(a.category,90),...p.cat.slice(1)])]
   Object.assign(p,{name:text(a.name,210),sku,price:number(a.price),cost:a.cost===null?null:number(a.cost,0),min:number(a.min,0),hidden:!!a.hidden})
+  if(p.dex)need(!s.products.some(x=>x!==p&&x.dex===p.dex&&x.lang===p.lang&&x.cond===p.cond&&x.finish===p.finish),'Versão já cadastrada.')
   if(a.checked)p.flag=''
   log(creating?'Cadastro':'Edição',p,creating?p.q:0,prev&&prev!==p.price?'R$ '+(prev/100).toFixed(2)+' → '+(p.price/100).toFixed(2):sku)
  }else if(a.type==='move'){

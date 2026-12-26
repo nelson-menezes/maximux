@@ -163,7 +163,7 @@ function importMeta(){
 }
 function orderMeta(){const m=metricsOf(selected);if(!m.canBuy||!m.cost)return;for(const [i,n] of Object.entries(m.lack))s.cart[i]=Math.max(n,num(s.cart,i));save();tools();cart()}
 function listView(t){
- return btn('‹ Voltar ao meta','openMeta()','green')+'<section class="panel deckcap"><div class="split wrap"><h2>'+esc(t.name)+'</h2><b>'+t.owned+' / 60 livres</b></div>'+sourceLink(report.events.find(e=>e.id===t.event))+progress(t.owned,60)+'<p>'+t.place+'º lugar · '+t.record.join(' / ')+' vitórias, derrotas e empates'+(opponent?' contra '+esc(pool.find(x=>x.id===opponent)?.name||opponent):' no conjunto de torneios')+'</p><p>Faltam '+(60-t.owned)+' cópias · '+money(t.cost)+' em preços simulados. '+(!t.canBuy?'Há cartas sem estoque.':'')+'</p><div class="row wrap">'+btn('Importar no Deck builder','importMeta()','primary')+(t.cost&&t.canBuy?btn('Comprar faltantes','orderMeta()','secondary'):'')+'</div></section><p class="sample">Use + e − para registrar suas cópias na coleção. Cartas anunciadas não contam como livres.</p>'+Object.entries(t.list).map(([i,n])=>'<div class="line mxLine">'+btn(pic(i),'detail('+i+')','')+'<div class="grow"><b>'+n+'× '+data[i][0]+'</b><p>'+data[i][1]+' · '+money(data[i][2])+' / un.</p><small>'+(t.lack[i]?'Faltam '+t.lack[i]+(saleable(i)?'':' · sem estoque'):'✓ Disponível na coleção')+'</small></div>'+step(i,0)+'</div>').join('')
+ return btn('‹ Voltar ao meta','openMeta()','green')+'<section class="panel deckcap"><div class="split wrap"><h2>'+esc(t.name)+'</h2><b>'+t.owned+' / 60 livres</b></div>'+sourceLink(report.events.find(e=>e.id===t.event))+progress(t.owned,60)+'<p>'+t.place+'º lugar · '+t.record.join(' / ')+' vitórias, derrotas e empates'+(opponent?' contra '+esc(pool.find(x=>x.id===opponent)?.name||opponent):' no conjunto de torneios')+'</p><p>Faltam '+(60-t.owned)+' cópias · '+money(t.cost)+' em preços simulados. '+(!t.canBuy?'Há cartas sem estoque.':'')+'</p><div class="row wrap">'+btn('Comparar com Minhas cartas','openInBinder()','primary')+btn('Importar no Deck builder de exemplo','importMeta()','secondary')+(t.cost&&t.canBuy?btn('Comprar faltantes','orderMeta()','secondary'):'')+'</div></section><p class="sample">Use + e − para registrar suas cópias na coleção. Cartas anunciadas não contam como livres.</p>'+Object.entries(t.list).map(([i,n])=>'<div class="line mxLine">'+btn(pic(i),'detail('+i+')','')+'<div class="grow"><b>'+n+'× '+data[i][0]+'</b><p>'+data[i][1]+' · '+money(data[i][2])+' / un.</p><small>'+(t.lack[i]?'Faltam '+t.lack[i]+(saleable(i)?'':' · sem estoque'):'✓ Disponível na coleção')+'</small></div>'+step(i,0)+'</div>').join('')
 }
 
 function showImageError(img){
@@ -172,3 +172,10 @@ function showImageError(img){
  img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="222"><rect width="160" height="222" fill="#25252f"/><text x="80" y="120" fill="white" text-anchor="middle" font-size="21">'+img.dataset.code+'</text></svg>')
 }
 function shortcut(){return btn('<span><b>Meta competitivo</b><small>Quais decks cabem no seu orçamento?</small></span>'+ic(8),'openMeta()','metaShortcut')}
+
+function openInBinder(){
+ const deck=report.decks.find(x=>x.id===selected.id&&x.event===selected.event)
+ if(!deck)return toast('Lista indisponível. Atualize o meta.')
+ sessionStorage.setItem('mx-transfer',JSON.stringify({name:deck.name,list:deck.list}))
+ location.href=(key==='mx-demo-versao-dois'?'../gestao/?tema=2':'gestao/?tema=1')+'#album'
+}

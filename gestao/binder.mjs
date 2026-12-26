@@ -1,0 +1,315 @@
+import {loadDex,refresh,details,languages,normalize,numberOf,idOf} from './database.mjs'
+import {identify} from './vision.mjs'
+
+export function binder(api){
+ const {e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state,view,cart,stockTag}=api
+ const $=s=>document.querySelector(s)
+ const personal='mx-binder-v1'
+ const read=()=>JSON.parse(localStorage.getItem(personal))||{rev:0,owned:[],decks:[{name:'Meu primeiro deck',cards:{}}],active:0}
+ let mine=read(),d,mode='sets',edition='',lang='',search='',limit=30,scope='',selected,activeSet='',token=0,scanToken=0,rarity='',notice=''
+ const admin=()=>!['album','shop','auction','camera'].includes(view())
+ const owned=id=>mine.owned.filter(x=>x.id===id)
+ const count=id=>owned(id).reduce((a,x)=>a+x.qty,0)
+ const products=id=>state().products.filter(p=>idOf(p)===id&&(admin()||!p.hidden))
+ const deck=()=>mine.decks[mine.active]
+ const sum=list=>list.reduce((a,x)=>a+x,0)
+ const fmt=n=>n.toLocaleString('pt-BR')
+ const title=c=>c.names[lang]||c.name
+ const art=(c,l=lang)=>c.images[l]||c.images.pt||c.images.en||Object.values(c.images)[0]||state().products.find(p=>idOf(p)===c.id)?.image||''
+ const thumb=c=>art(c)?'<img class="dexPhoto" loading="lazy" alt="'+e(title(c))+'" src="'+e(art(c))+'">':'<span class="noArt">Sem imagem</span>'
+ const mini=c=>'<div class="dexMini">'+thumb(c)+'<div><b>'+e(title(c))+'</b><small>'+e(c.set.name)+' · '+e(numberOf(c))+'</small></div></div>'
+ const action=(text,act,id='',css='')=>b(text,'dx-'+act,id,css)
+ const option=(v,t,a)=>'<option value="'+e(v)+'" '+(String(v)===String(a)?'selected':'')+'>'+e(t)+'</option>'
+ const langs=()=>'<select aria-label="Idioma" id="dexLang">'+option('','Idiomas',lang)+Object.entries(languages).map(([k,n])=>option(k,n,lang)).join('')+'</select>'
+ const sets=(id,val)=>'<select aria-label="Coleção" id="'+id+'">'+option('','Todas as coleções',val)+d.collection.map(t=>option(t.id,t.name+' · '+t.id,val)).join('')+'</select>'
+ const priced=p=>[p.lang,p.finish||'Acabamento a conferir',p.cond].filter(Boolean).join(' · ')
+ const status=()=>'<div class="dexSource"><span>Catálogo <a href="https://tcgdex.dev" target="_blank" rel="noopener">TCGdex ↗</a> · '+fmt(d.all.length)+' cartas · '+d.collection.length+' coleções · '+new Date(Math.min(...Object.values(d.dates))).toLocaleDateString('pt-BR')+'</span>'+action('Atualizar catálogo','sync','','tiny')+'<small role="status" id="syncNote">'+e(notice||'Verificação diária ao abrir. A cobertura varia por idioma.')+'</small></div>'
+ async function sync(force){
+  const label=$('#syncNote')
+  if(label)label.textContent='Verificando novas coleções…'
+  try{
+   const result=await refresh(force)
+   notice=result.failed?'Falha em '+result.failed+' idioma(s). Base anterior preservada para esses idiomas.':result.visited?'Catálogo atualizado · '+result.changed+' novos registros por idioma.':'Base verificada nas últimas 24 horas.'
+   if(result.visited){
+    d=await loadDex()
+    if(!dlg.open&&$('#dexGrid'))draw()
+   }
+  }catch{notice='Atualização indisponível. Usando a última cópia disponível.'}
+  if($('#syncNote'))$('#syncNote').textContent=notice
+ }
+ let attempted=false
+ async function receiveDeck(){
+  const incoming=sessionStorage.getItem('mx-transfer')
+  if(!incoming||view()!=='album')return
+  sessionStorage.removeItem('mx-transfer')
+  const source=JSON.parse(incoming)
+  const setIds={'30C':'30th',ASC:'me02.5',BLK:'sv10.5b',CRI:'me04',DLR:'me06',DRI:'sv10',JTG:'sv09',MEE:'mee',MEG:'me01',PBL:'me05',PFL:'me02',POR:'me03',PRE:'sv08.5',SCR:'sv07',SFA:'sv06.5',SSP:'sv08',SVI:'sv01',TEF:'sv05',TWM:'sv06',WHT:'sv10.5w'}
+  const cards={},unmatched=[]
+  for(const [code,num,name,qty] of source.list){
+   const card=d.sets.get(setIds[code])?.cards.find(c=>String(c.no)===String(num)||Number(c.no)===Number(num))
+   if(!card||!Number.isInteger(qty)||qty<1){unmatched.push(name);continue}
+   cards[card.id]=(cards[card.id]||0)+qty
+  }
+  if(unmatched.length||sum(Object.values(cards))!==60){toast('Não foi possível identificar todas as 60 cartas. A lista original foi preservada.');return}
+  await update(n=>{
+   const old=n.decks.findIndex(t=>t.name===source.name&&JSON.stringify(t.cards)===JSON.stringify(cards))
+   n.active=old===-1?n.decks.push({name:source.name,cards})-1:old
+  },()=>{mode='deck';toast('Lista competitiva conferida com sua coleção.')})
+ }
+ function panel(){
+  const stamp=++token
+  Promise.resolve().then(async()=>{
+   try{
+    mine=read();d=await loadDex();await receiveDeck().catch(error)
+    if(stamp!==token||!$('#dex'))return
+    draw()
+    if(!attempted){attempted=true;sync(false)}
+   }catch(err){if($('#dex'))$('#dex').innerHTML='<p>Falha ao abrir catálogo.</p>'+action('Tentar novamente','reload')}
+  })
+  return '<section id="dex"><p>Abrindo o catálogo de cartas…</p></section>'
+ }
+ function draw(){
+  const root=$('#dex')
+  if(!root)return
+  const a=admin(),scan=['scan','camera'].includes(view())
+  const tabs=a?[['sets','Coleções'],['all','Todas as cartas'],['stock','Em estoque']]:[['sets','Coleções'],['all','Catálogo'],['owned','Tenho'],['missing','Faltantes'],['extra','Repetidas'],['deck','Decks'],['offers','Ofertas']]
+  if(!tabs.some(x=>x[0]===mode))mode='sets'
+  root.innerHTML='<div class="pageTitle"><div><h1>'+(scan?'Scanner de cartas':a?'Catálogo de cartas':'Minhas cartas')+'</h1><p>'+(a?'Gestão da loja · '+fmt(d.all.length)+' cartas físicas':fmt(sum(mine.owned.map(x=>x.qty)))+' cópias · '+new Set(mine.owned.map(x=>x.id)).size+' cartas diferentes · '+new Set(mine.owned.map(x=>d.cards.get(x.id)?.set.id)).size+' coleções')+'</p></div><div class="actions">'+
+   (scan?b('Voltar ao catálogo','go',a?'catalogue':'album'):b(icon('scan')+' Escanear carta','go',a?'scan':'camera','primary'))+
+   (!a&&!scan?action('Exportar','export'):'')+'</div></div>'+
+   (scan?scanView():view()==='offers'?offers():('<div class="dexTabs">'+tabs.map(([k,t])=>action(t,'mode',k,k===mode?'on':'')).join('')+'</div>'+
+   (mode==='deck'?deckView():mode==='offers'?offers():'<div class="dexSearch"><input id="dexQuery" type="search" placeholder="Nome, número ou coleção" value="'+e(search)+'">'+sets('dexSet',edition)+langs()+'</div><div id="dexGrid"></div>')))+status()
+  if($('#dexGrid'))grid()
+ }
+ function grid(){
+  const el=$('#dexGrid'),q=normalize(search.trim()),bySet=d.sets.get(edition)
+  const countMap=new Map()
+  for(const item of mine.owned)countMap.set(item.id,(countMap.get(item.id)||0)+item.qty)
+  const stocked=new Set(state().products.filter(p=>avail(p)>0&&!p.hidden).map(idOf))
+  const filter=c=>(!lang||c.names[lang])&&(!q||q.split(/\s+/).every(w=>c.search.includes(w)))&&
+    (mode==='owned'?countMap.has(c.id):mode==='extra'?countMap.get(c.id)>1:mode==='missing'?!countMap.has(c.id):mode==='stock'?stocked.has(c.id):true)
+  const paging=n=>n>limit?'<div class="dexNext">'+action('Mostrar mais','next')+'</div>':''
+  const summary=(n,t)=>'<div class="between dexCount"><h3>'+fmt(n)+' '+t+'</h3>'+((edition||lang||search)?action('Limpar filtros','clear','','bare'):'')+'</div>'
+  if(mode==='sets'&&!bySet){
+   const series=d.collection.filter(st=>(!lang||st.cards.some(c=>c.names[lang]))&&(!q||normalize([st.id,...Object.values(st.names)].join(' ')).includes(q)))
+   if(series.length){
+    el.innerHTML=summary(series.length,'coleções')+'<div class="albums">'+series.slice(0,limit).map(st=>{
+     const cards=st.cards.filter(c=>!lang||c.names[lang]),n=cards.filter(c=>admin()?stocked.has(c.id):countMap.has(c.id)).length
+     const cover=cards.filter(c=>Object.keys(c.images).length).slice(-3)
+     return action('<span class="spread" data-code="'+e(st.code.toUpperCase())+'">'+cover.map(thumb).join('')+'</span><span class="dexAlbumBody"><small>'+e(st.id.toUpperCase())+' · '+cards.length+' cartas</small><strong>'+e(st.names[lang]||st.name)+'</strong><progress max="'+cards.length+'" value="'+n+'"></progress><small>'+n+' de '+cards.length+(admin()?' em estoque':' na coleção')+'</small></span>','set',st.id,'albumTile')
+    }).join('')+'</div>'+paging(series.length)
+    return
+   }
+  }
+  const matched=(bySet?bySet.cards:d.collection.flatMap(st=>st.cards)).filter(filter)
+  el.innerHTML=summary(matched.length,'cartas')+(bySet?'<div class="dexSetHead"><h2>'+e(bySet.names[lang]||bySet.name)+'</h2>'+action('Ver coleções','mode','sets')+'</div>':'')+
+   (mode==='missing'&&matched.some(c=>stocked.has(c.id))?action('Comprar faltantes disponíveis','buySet','','primary'):'')+
+   '<div class="dexCards">'+matched.slice(0,limit).map(c=>{
+    const n=countMap.get(c.id)||0
+    return action('<div class="dexArt">'+thumb(c)+(n&&!admin()?'<strong>×'+n+'</strong>':'')+'</div><span>'+e(title(c))+'</span><small>'+e(c.set.name)+' · '+e(numberOf(c))+'</small>'+(stocked.has(c.id)?'<small class="inStore">Disponível na loja</small>':''),'card',c.id,'dexTile')
+   }).join('')+'</div>'+(!matched.length?'<div class="empty">Nenhuma carta com estes filtros.</div>':'')+paging(matched.length)
+  activeSet=matched
+ }
+ function deckView(){
+  const cards=Object.entries(deck().cards),total=sum(cards.map(x=>x[1])),missing=sum(cards.map(([id,q])=>Math.max(0,q-count(id))))
+  return '<div class="box"><div class="between"><select aria-label="Deck" id="dexDeck">'+mine.decks.map((n,i)=>option(i,n.name,mine.active)).join('')+'</select>'+action('Novo deck','newDeck')+'</div><h2 class="dexCount">'+total+' / 60 cartas</h2><p>'+missing+' cópias faltantes · Rascunho sem validação de torneio</p><div class="actions">'+action('Adicionar cartas','mode','all','primary')+(missing?action('Comprar faltantes','buyDeck'):'')+'</div>'+cards.map(([id,n])=>{
+   const c=d.cards.get(id)
+   return '<div class="line">'+(c?action(mini(c),'card',id,'bare'):e(id))+'<div class="grow"></div><small>Tenho '+count(id)+'</small>'+action('−','decDeck',id,'tiny')+n+action('+','incDeck',id,'tiny')+'</div>'
+  }).join('')+'</div>'
+ }
+ function offers(){
+  return '<div class="box"><h2>Ofertas à loja</h2><p>Propostas de teste sujeitas à conferência presencial. A avaliação não altera o estoque.</p>'+((state().offers||[]).filter(o=>admin()||mine.offers?.includes(o.id)).map(o=>'<div class="line"><div class="grow"><b>'+e(o.name)+'</b><p>'+e([o.buyer,o.lang,o.finish,o.cond].join(' · '))+'</p>'+o.qty+' × '+money(o.price)+' · '+e(o.status||'Aguardando avaliação')+'</div>'+(admin()&&!o.status?action('Avaliar','review',o.id):action('Ver carta','card',o.dex))+'</div>').join('')||'<div class="empty">Nenhuma proposta recebida.</div>')+'</div>'
+ }
+ function scanView(){
+  return '<div class="duo"><div class="box"><h2>Uma carta por vez</h2><p>Enquadre a carta inteira, na vertical e sem reflexos. Deixe o nome e o número legíveis.</p>'+sets('scanSet',scope)+'<div class="capture"><label class="primary">'+icon('scan')+' Usar câmera<input id="takePhoto" type="file" accept="image/*" capture="environment"></label><label>Escolher foto<input id="scanFile" type="file" accept="image/*"></label></div><div id="sample"></div>'+b('Testar com Mega Gengar','demo')+'<p>Leitura de texto latino e comparação de artes. A foto fica no dispositivo. Selecionar uma coleção pode baixar as artes da edição. Confirme a edição, o acabamento e a conservação.</p></div><div class="box"><h2>Possíveis correspondências</h2><div id="matches" aria-live="polite"><div class="empty">Aguardando imagem</div></div><hr>'+action('Buscar pelo nome ou número','manual')+'</div></div>'
+ }
+ async function scan(url){
+  const m=$('#matches'),seq=++scanToken
+  if(!m)return
+  const progress=t=>{if(!m.isConnected||seq!==scanToken)return false;if(t)m.textContent=t;return true}
+  $('#sample').innerHTML='<img alt="Carta fotografada" src="'+e(url)+'">'
+  progress('Comparando as imagens…')
+  try{
+   const result=await identify(url,d,state().products,progress,scope)
+   if(!m.isConnected||seq!==scanToken)return
+   m.innerHTML='<p>'+(!result.length?'Sem identificação segura. Escolha a coleção ou faça uma busca manual.':result[0].score<55?'Baixa semelhança. Confira com atenção.':'Selecione a carta correspondente.')+'</p>'+result.map(({c})=>'<div class="line">'+mini(c)+action('Conferir','card',c.id,'tiny')+'</div>').join('')
+   m.scrollIntoView({block:'nearest'})
+  }catch{progress('Imagem ilegível. Tente com JPG ou PNG.')}
+ }
+ const conditions=['NM','SP','SP-','MP+','MP','HP','DMG']
+ function openCard(c,choice){
+  if(!c)throw Error('Carta indisponível.')
+  const codes=[...new Set([...Object.keys(c.names),...Object.keys(languages)])]
+  const code=choice|| (c.names[lang]?lang:codes[0])
+  selected=c;rarity=''
+  const rows=products(c.id)
+  const variants=owned(c.id)
+  const image=art(c,code)
+  modal(c.names[code]||c.name,'<div class="cardIdentity">'+(image?'<img alt="" src="'+e(image)+'">':'')+'<div><b>'+e(c.set.names[code]||c.set.name)+'</b><p>'+e(c.set.code)+' · '+e(numberOf(c))+'</p><small id="rarity">Consultando variantes…</small>'+(!c.images[code]?'<small>Imagem ilustrativa de referência</small>':'')+'</div></div>'+
+   (!admin()&&variants.length?'<h3>Na minha coleção</h3>'+variants.map(x=>'<div class="line"><span class="grow">'+e([x.lang,x.finish,x.cond].join(' · '))+'</span>'+action('−','reduce',mine.owned.indexOf(x),'tiny')+x.qty+action('+','increase',mine.owned.indexOf(x),'tiny')+action('Oferecer','sell',mine.owned.indexOf(x),'tiny')+'</div>').join(''):'')+
+   (rows.length?'<h3>'+(admin()?'Versões em estoque':'Na MaximuX')+'</h3>'+rows.map(p=>'<div class="line"><span class="grow">'+e(priced(p))+'<br><b>'+money(p.price)+'</b> · '+(avail(p)??'—')+' livres'+(p.flag?'<small> Conferir cadastro</small>':'')+'</span>'+(admin()?b('Entrada','move',p.id,'tiny')+b('Ficha','info',p.id,'tiny'):avail(p)>0?b('Comprar','add',p.id,'tiny'):stockTag(p))+'</div>').join(''):'')+
+   '<hr><h3>'+(admin()?'Cadastrar nova versão':'Adicionar à coleção')+'</h3><form id="dexVariant"><label>Idioma<select id="dxLanguage" name="language">'+codes.map(k=>option(k,languages[k]+(!c.names[k]?' · manual':''),code)).join('')+'</select></label><label>Acabamento<select name="finish" id="dxFinish" required><option value="">Consultar…</option></select></label><label class="full" id="customWrap" hidden>Acabamento impresso<input name="custom" maxlength="100"></label>'+select('cond','Conservação',conditions,'NM')+number('qty','Quantidade',1)+(admin()?cash('price','Preço de venda (R$)')+cash('cost','Custo (R$)',null,false)+'<small class="full" id="marginPreview">Preencha preço e custo para calcular a margem bruta.</small>'+fields('location','Localização','','text','','full'):'')+
+   '<small class="full" id="variantSource">Confira a carta física antes de salvar.</small>'+submit(admin()?'Cadastrar e dar entrada':'Adicionar à coleção')+'</form><div class="dexExtras">'+
+   (!admin()?action('Adicionar ao deck','incDeck',c.id):'')+action('Consultar MYP Cards','prices',c.id)+'</div><div id="market"></div><div id="dexPrices"></div>')
+  const finish=$('#dxFinish'),label=$('#variantSource')
+  function fill(choices,source){
+   if(!finish.isConnected)return
+   finish.innerHTML=(choices.length===1?'':'<option value="">Selecione</option>')+choices.map(t=>option(t,t,'')).join('')+option('*','Outra · manual','')
+   label.textContent=source
+  }
+  const fallback=()=>{
+   if(!finish.isConnected)return
+   $('#rarity').textContent='Variante a confirmar'
+   fill(['Normal','Holo','Reverse Holo','Promo','1ª edição'],'Opções manuais. A disponibilidade desta impressão não foi confirmada pela fonte.')
+  }
+  if(!c.names[code])return fallback()
+  details(c,code).then(data=>{
+   if(!finish.isConnected)return
+   rarity=data.rarity||''
+   $('#rarity').textContent=[rarity,data.illustrator].filter(Boolean).join(' · ')||'Raridade não informada'
+   const labels={normal:'Normal',holo:'Holo',reverse:'Reverse Holo','reverse holo':'Reverse Holo',firstEdition:'1ª edição',wPromo:'W Promo'}
+   const list=(data.variants_detailed||[]).map(v=>[labels[v.type?.toLowerCase()]||v.type,v.subtype,...(Array.isArray(v.stamp)?v.stamp:[]),v.pattern,/(standard|padrão)/i.test(v.size)?'':v.size].filter(t=>typeof t==='string'&&t).join(' · ')).filter(Boolean)
+   if(!list.length)for(const [key,on] of Object.entries(data.variants||{}))if(on)list.push(labels[key]||key)
+   if(!list.length)return fallback()
+   const pricing=()=>{
+    const item=data.variants_detailed?.[list.indexOf(finish.value)]?.pricing
+    const market=$('#market')
+    if(!market)return
+    const cm=item?.cardmarket,player=item?.tcgplayer
+    const usd=Object.values(player||{}).find(v=>v?.market)?.market
+    const value=(n,unit)=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:unit})
+    market.textContent=[cm?.trend?'Tendência Cardmarket '+value(cm.trend,'EUR'):null,usd?'Mercado TCGplayer '+value(usd,'USD'):null].filter(Boolean).join(' · ')
+    if(market.textContent)market.textContent+=' · via TCGdex · '+String(cm?.updated||player?.updated||'').slice(0,10)
+   }
+   finish.onchange=pricing
+   fill([...new Set(list)],'Impressões do TCGdex. Use “Outra” para cadastrar uma variação manual.');pricing()
+  }).catch(fallback)
+ }
+ async function update(fn,after){
+  await navigator.locks.request(personal,()=>{
+   const next=read()
+   if(next.rev!==mine.rev){mine=next;throw Error('Coleção alterada em outra aba. Reabra a ficha.')}
+   fn(next);next.rev++
+   localStorage.setItem(personal,JSON.stringify(next));mine=next
+  })
+  if(after)after()
+ }
+ function addMissing(list){
+  const review=[],allocations={}
+  let missing=0
+  for(const [id,qty] of list){
+   let left=qty
+   for(const p of products(id).filter(p=>!p.hidden&&avail(p)>0).sort((a,b)=>a.price-b.price)){
+    const n=Math.min(left,Math.max(0,avail(p)-(api.bag()[p.id]||0)))
+    if(n){allocations[p.id]=n;review.push('<p>'+n+' × '+e(p.name)+' · '+e(priced(p))+' · '+money(p.price*n)+'</p>');left-=n}
+    if(!left)break
+   }
+   missing+=left
+  }
+  modal('Conferir faltantes','<p>Primeiro as versões mais baratas da mesma carta e edição. Confira o idioma e o estado antes de adicionar.</p>'+review.join('')+'<p>'+missing+' sem saldo adicional disponível.</p>'+(review.length?action('Adicionar à sacola','confirmBag','','primary'):''))
+  if(review.length)$('[data-act="dx-confirmBag"]').onclick=()=>{
+   for(const [k,n] of Object.entries(allocations))api.bag()[k]=(api.bag()[k]||0)+n
+   render();cart()
+  }
+ }
+ function saveCsv(){
+  const rows=[['Carta','Edição','Nº','Idioma','Acabamento','Estado','Qtd.','ID'],...mine.owned.map(o=>{const c=d.cards.get(o.id);return [c?.name,c?.set.name,c?.no,o.lang,o.finish,o.cond,o.qty,o.id]})]
+  const csv=rows.map(r=>r.map(x=>'"'+(/^[\s]*[=+@-]/.test(x)?"'":'')+String(x??'').replaceAll('"','""')+'"').join(';')).join('\r\n')
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));a.download='minhas-cartas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ }
+ async function act(k,id){
+  if(k==='sync')return sync(true)
+  if(k==='reload')return render()
+  if(k==='export')return saveCsv()
+  if(k==='manual'){mode='all';edition=scope;lang=search='';go(admin()?'catalogue':'album');return}
+  if(k==='card'){d||=await loadDex();mine=read();return openCard(d.cards.get(id))}
+  if(k==='mode'||k==='clear'||k==='set'){
+   if(k==='mode'){mode=id;if(mode==='sets')edition=''}
+   if(k==='set'){mode='all';edition=id;$('#dex')?.scrollIntoView({block:'start'})}
+   if(k==='clear')lang=edition=''
+   search='';limit=30;draw();return
+  }
+  if(k==='next'){limit+=30;grid();return}
+  if(k==='incDeck'||k==='decDeck')return update(n=>{
+   const cards=n.decks[n.active].cards
+   if(k==='incDeck'&&sum(Object.values(cards))>=60)throw Error('O deck já tem 60 cartas.')
+   cards[id]=(cards[id]||0)+(k==='incDeck'?1:-1)
+   if(cards[id]<=0)delete cards[id]
+  },()=>{dlg.close();if($('#dex'))draw();toast('Deck atualizado · '+deck().name)})
+  if(k==='newDeck')return modal('Novo deck','<form id="dexNew">'+fields('name','Nome','','text','required maxlength=40','full')+submit('Criar deck')+'</form>')
+  if(k==='increase'||k==='reduce')return update(n=>{
+   const x=n.owned[+id];x.qty+=k==='increase'?1:-1
+   if(!x.qty)n.owned.splice(+id,1)
+  },()=>{if($('#dex')&&!['scan','camera'].includes(view()))draw();openCard(selected)})
+  if(k==='sell'){
+   const x=mine.owned[+id]
+   return modal('Oferecer à loja',mini(selected)+'<p>'+e([x.lang,x.finish,x.cond].join(' · '))+' · '+x.qty+' na coleção</p><form id="dexOffer" data-row="'+id+'">'+number('qty','Quantidade',1)+cash('price','Valor por carta (R$)')+fields('buyer','Apelido fictício','Colecionador','text','required maxlength=60','full')+'<small class="full">Simulação. As cópias continuam na coleção até a negociação presencial.</small>'+submit('Enviar proposta no piloto')+'</form>')
+  }
+  if(k==='review'){
+   const o=state().offers.find(x=>x.id===+id)
+   return modal('Avaliar proposta',mini(d.cards.get(o.dex))+'<p>'+o.qty+' × '+money(o.price)+' · '+e(priced(o))+'</p><div class="actions">'+action('Solicitar conferência','approve',id,'primary')+action('Recusar','reject',id)+'</div>')
+  }
+  if(k==='approve'||k==='reject')return commit({type:'review',id:+id,approve:k==='approve'})
+  if(k==='buySet')return addMissing(activeSet.map(c=>[c.id,1]))
+  if(k==='buyDeck')return addMissing(Object.entries(deck().cards).map(([id,q])=>[id,Math.max(0,q-count(id))]).filter(x=>x[1]))
+  if(k==='prices')return api.compare(selected.names.pt||selected.names.en||selected.name,$('#dexPrices'))
+ }
+ async function save(f,a){
+  if(f.id==='dexNew')return update(n=>{
+   if(!a.name.trim())throw Error('Informe um nome.')
+   n.active=n.decks.push({name:a.name.trim(),cards:{}})-1
+  },()=>{dlg.close();draw()})
+  const c=selected,qty=Number(a.qty)
+  if(!Number.isSafeInteger(qty)||qty<1||qty>9999)throw Error('Revise a quantidade.')
+  const info={dex:c.id,name:c.name+' ('+numberOf(c)+')',edition:c.set.name,number:numberOf(c)}
+  if(f.id==='dexOffer'){
+   const x=mine.owned[Number(f.dataset.row)]
+   if(qty>x.qty)throw Error('Quantidade superior à coleção.')
+   const open=(state().offers||[]).filter(o=>mine.offers?.includes(o.id)&&o.dex===x.id&&o.lang===x.lang&&o.cond===x.cond&&o.finish===x.finish&&o.status!=='Recusada')
+   if(sum(open.map(o=>o.qty))+qty>x.qty)throw Error('Cópias já oferecidas à loja.')
+   await commit({type:'offer',...info,qty,buyer:a.buyer,price:Math.round(+a.price*100),lang:x.lang,finish:x.finish,cond:x.cond})
+   const key=state().rev
+   return update(n=>{(n.offers??=[]).push(key)},()=>{mode='offers';go('album');toast('Proposta registrada no piloto')})
+  }
+  const version={lang:languages[a.language],cond:a.cond,finish:a.finish==='*'?a.custom.trim():a.finish}
+  if(!version.finish)throw Error('Informe o acabamento.')
+  if(admin()){
+   const current=products(c.id).find(p=>p.lang===version.lang&&p.cond===version.cond&&p.finish===version.finish)
+   if(current)throw Error('Versão já cadastrada. Use Entrada na linha correspondente.')
+   return commit({type:'variant',...info,...version,qty,rarity,location:a.location,price:Math.round(+a.price*100),cost:a.cost===''?null:Math.round(+a.cost*100),image:art(c,a.language)})
+  }
+  return update(n=>{
+   const x=n.owned.find(y=>y.id===c.id&&y.lang===version.lang&&y.cond===version.cond&&y.finish===version.finish)
+   if(x)x.qty+=qty
+   else n.owned.unshift({id:c.id,...version,qty})
+  },()=>{dlg.close();mode='owned';edition=search=lang='';go('album');toast('Adicionada à sua coleção')})
+ }
+ document.addEventListener('input',ev=>{
+  if(ev.target.form?.id==='dexVariant'&&$('#marginPreview')){
+   const f=ev.target.form.elements,price=Number(f.price.value),cost=Number(f.cost.value)
+   $('#marginPreview').textContent=price>0&&f.cost.value!==''?'Margem bruta '+((price-cost)/price*100).toFixed(1).replace('.',',')+'% · '+money(Math.round(100*(price-cost)))+' por unidade antes das taxas.':'Preencha preço e custo para calcular a margem bruta.'
+  }
+  if(ev.target.id==='dexQuery'){search=ev.target.value;limit=30;grid()}})
+ document.addEventListener('change',ev=>{
+  const t=ev.target
+  if(t.id==='dexSet'||t.id==='dexLang'){if(t.id==='dexSet')edition=t.value;else lang=t.value;limit=30;grid()}
+  if(t.id==='scanSet'){
+   scope=t.value;scanToken++
+   $('#matches').textContent='Escolha uma foto para consultar esta seleção.'
+  }
+  if(t.id==='dexDeck')update(n=>{n.active=+t.value},draw).catch(error)
+  if(t.id==='dxLanguage')openCard(selected,t.value)
+  if(t.id==='dxFinish'){$('#customWrap').hidden=t.value!=='*';$('#customWrap input').required=t.value==='*'}
+ })
+ document.addEventListener('error',ev=>{
+  const img=ev.target
+  if(img instanceof HTMLImageElement&&img.src.includes('assets.tcgdex.net/')){
+   if(img.src.includes('/pt/'))img.src=img.src.replace('/pt/','/en/')
+   else if(img.closest('.spread'))img.remove()
+   else{const note=document.createElement('span');note.className='noArt';note.textContent='Sem imagem';img.replaceWith(note)}
+  }
+ },true)
+ window.addEventListener('storage',ev=>{if(ev.key===personal&&$('#dex')&&!dlg.open)render()})
+ setInterval(()=>{if(document.visibilityState==='visible'&&d)sync(false)},3600000)
+ return {panel,act,save,scan}
+}

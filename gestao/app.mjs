@@ -1,3 +1,5 @@
+import {binder} from './binder.mjs'
+import {idOf} from './database.mjs'
 import {apply,initial,free,reserved,product} from './core.mjs'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('dialog'),params=new URLSearchParams(location.search)
 const local=location.hostname==='127.0.0.1'&&location.port==='4377',key='maximux-piloto-1'
@@ -11,7 +13,7 @@ const e=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceA
 const paths={stock:'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10M8 5l9 5',orders:'M4 7h16l1 14H3ZM8 9V6a4 4 0 0 1 8 0v3',lots:'M3 21 14 10M9 5l5-4 8 8-5 5ZM12 21h10',price:'M2 17l7-7 5 5 8-10M15 5h7v7',log:'M3 12a9 9 0 1 0 3-7L3 8M3 3v5h5M12 7v5l4 2',scan:'M3 8V4h5M16 4h5v4M3 16v4h5M21 16v4h-5M2 12h20M8 8h8v8H8z',shop:'M3 10h18L19 4H5ZM5 10v11h14V10M9 21v-6h6v6',plus:'M4 12h16M12 4v16',close:'M5 5l14 14M5 19 19 5',menu:'M3 5h18M3 12h18M3 19h18',down:'M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5',right:'M4 12h16m-6-6 6 6-6 6',report:'M4 20V9h4v11M10 20V3h4v17M16 20v-7h4v7'}
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
 const b=(name,act,arg='',cl='')=>'<button type="button" class="'+cl+'" data-act="'+act+'" data-id="'+e(arg)+'">'+name+'</button>',pic=p=>'<img loading="lazy" alt="" src="'+e(p.image||'marca.png')+'">',tag=(v,c='')=>'<span class="status '+c+'">'+e(v)+'</span>',empty=t=>'<div class="empty">'+e(t)+'</div>'
-const goods=id=>product(s,id),avail=p=>free(s,p),held=p=>reserved(s,p.id),cats=()=>[...new Set(s.products.flatMap(p=>p.cat))].sort(),summary=p=>'<div class="product">'+pic(p)+'<div><b>'+e(p.name)+'</b><small>'+e([p.sku,p.lang,p.cond,p.location].filter(Boolean).join(' · '))+'</small></div></div>'
+const goods=id=>product(s,id),avail=p=>free(s,p),held=p=>reserved(s,p.id),cats=()=>[...new Set(s.products.flatMap(p=>p.cat))].sort(),summary=p=>'<div class="product">'+pic(p)+'<div><b>'+e(p.name)+'</b><small>'+e([p.sku,p.lang,p.finish,p.cond,p.location].filter(Boolean).join(' · '))+'</small></div></div>'
 const stockTag=p=>p.hidden?tag('Oculto','neutral'):p.q==null?tag(p.stock==='Encomenda'?'Encomenda':'Conferir','warning'):avail(p)===0?tag(held(p)?'Reservado':'Esgotado','neutral'):avail(p)<=(p.min??1)?tag('Estoque baixo','warning'):tag('Disponível')
 const fields=(n,l,v='',type='text',extra='',wide='')=>'<label class="'+wide+'">'+l+'<input name="'+n+'" type="'+type+'" value="'+e(v)+'" '+extra+'></label>',opts=(ls,v)=>ls.map(k=>'<option '+(v===k?'selected':'')+'>'+e(k)+'</option>').join(''),select=(n,l,a,v='',c='')=>'<label class="'+c+'">'+l+'<select name="'+n+'">'+opts(a,v)+'</select></label>',submit=t=>'<button class="full primary">'+t+'</button>',cash=(k,l,v,required=true)=>fields(k,l,val(v),'number','min="'+(required?'0.01':'0')+'" step=".01" '+(required?'required':'')),number=(k,l,v,min=1)=>fields(k,l,v,'number','step="1" required min="'+min+'"')
 function modal(title,body){dlg.innerHTML='<div class="between"><h2>'+e(title)+'</h2>'+b(icon('close'),'close','','bare')+'</div>'+body+'<div id="error" role="alert"></div>';if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
@@ -32,7 +34,9 @@ async function install(){
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
  modal('Instalar MaximuX','<img width="64" alt="" src="../img/app-180.png"><p>'+(ios?'Abra o link no Safari. Toque em Compartilhar → Adicionar à Tela de Início → Adicionar.':'Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial, se disponível.')+'</p><p>O piloto precisa de internet e pode abrir com dados separados do navegador.</p>'+b('Copiar link','copy'))
 }
-const menu={stock:'Estoque',orders:'Pedidos',lots:'Leilões',price:'Preços',scan:'Scanner de cartas',log:'Movimentações',report:'Indicadores'}
+const library=binder({e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag,compare})
+paths.catalogue=paths.report;paths.offers=paths.orders
+const menu={stock:'Estoque',catalogue:'Catálogo de cartas',offers:'Recompra',orders:'Pedidos',lots:'Leilões',price:'Preços',scan:'Scanner de cartas',log:'Movimentações',report:'Indicadores'}
 const themePick=()=>'<select aria-label="Visual" class="theme" id="theme">'+['01 · Arena','02 · Original','03 · Atelier'].map((t,j)=>'<option value="'+(j+1)+'" '+(+theme===j+1?'selected':'')+'>'+t+'</option>').join('')+'</select>'
 const brand=()=>'<div class="brand" data-act="go" data-id="shop"><img src="marca.png" alt="">MaximuX<i>TCG</i></div>'
 const heading=(t,a='',sub='')=>'<div class="pageTitle"><div><h1>'+t+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="actions">'+a+'</div></div>'
@@ -41,7 +45,7 @@ function render(){
  document.body.dataset.theme=theme
  if(!Object.hasOwn(menu,view)){shop();return}
  root.innerHTML='<aside>'+brand()+b('Fechar menu','menu','','mob')+'<small>Operação</small>'+Object.entries(menu).map(([k,v])=>b(icon(k)+v,'go',k,k===view?'active':'')).join('')+'<div class="foot">'+installButton()+b(icon('down')+'Exportar CSV','csv')+b(icon('shop')+'Ver vitrine','go','shop')+'</div></aside><div class="workspace"><div class="toolbar between"><div class="flex">'+b(icon('menu'),'menu','','mob')+tag('Piloto')+'<span class="muted hideMobile">'+(local?'SQLite local':'Dados deste navegador')+' · Base de 26/12/2026</span></div><div class="flex">'+themePick()+b(icon('shop')+' Vitrine','go','shop')+'</div></div><section id="main"></section></div>'
- $('#main').innerHTML=({stock:inventory,orders:orders,lots:()=>lots(false),log:journal,scan:scanner,price:prices,report:report})[view]()
+ $('#main').innerHTML=({stock:inventory,orders:orders,lots:()=>lots(false),log:journal,scan:library.panel,catalogue:library.panel,offers:library.panel,price:prices,report:report})[view]()
  if(['stock','price'].includes(view))results()
  tick()
 }
@@ -51,7 +55,7 @@ function inventory(){
  let a=s.products,known=a.filter(p=>p.q!=null),low=a.filter(p=>avail(p)>0&&avail(p)<=(p.min??1)),r=sum(a.map(held))
  return heading('Estoque',b(icon('scan')+' Capturar carta','go','scan')+b(icon('plus')+' Novo produto','edit',0,'primary'),'Catálogo da MaximuX · '+a.length+' produtos')+metrics([['Unidades livres',sum(known.map(avail)).toLocaleString('pt-BR'),'Inclui códigos digitais'],['Reservadas',r,'Pedidos e leilões'],['Estoque baixo',low.length,'Acima de zero e até o mínimo'],['A conferir',a.length-known.length,'Sem quantidade pública']])+'<div class="panel">'+tools()+'<div id="rows" class="'+(view==="stock"?"stockTable":"priceTable")+'"></div></div>'+b(icon('down')+' Exportar seleção','csv')+'<p>Os saldos iniciais vêm da vitrine pública. Encomendas sem contagem ficam fora do disponível. Alterações não afetam a loja real.</p>'
 }
-function filtered(){return s.products.filter(p=>(!cat||p.cat.includes(cat))&&norm([p.name,p.sku,p.edition,p.number,p.location,...p.cat].join(' ')).includes(norm(query))&&(!filter||({'Disponíveis':avail(p)>0,'Baixo estoque':avail(p)>0&&avail(p)<=(p.min??1),'Sem saldo':avail(p)===0,'Saldo desconhecido':p.q==null,'Reservados':held(p)>0,'Revisar cadastro':p.flag,'Com referência':p.quote,'Ocultos':p.hidden})[filter]))}
+function filtered(){return s.products.filter(p=>(!cat||p.cat.includes(cat))&&norm([p.name,p.sku,p.edition,p.number,p.lang,p.finish,p.cond,p.location,...p.cat].join(' ')).includes(norm(query))&&(!filter||({'Disponíveis':avail(p)>0,'Baixo estoque':avail(p)>0&&avail(p)<=(p.min??1),'Sem saldo':avail(p)===0,'Saldo desconhecido':p.q==null,'Reservados':held(p)>0,'Revisar cadastro':p.flag,'Com referência':p.quote,'Ocultos':p.hidden})[filter]))}
 const table=(labels,rows)=>'<div class="table"><table><thead><tr>'+labels.map(l=>'<th>'+l+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
 function results(){
  let a=filtered(),pr=view==='price',n=15
@@ -59,7 +63,7 @@ function results(){
  $('#rows').innerHTML=(a.length?table(pr?['Produto','Loja','Referência','Diferença','Consulta']:['Produto','Livre','Preço','Reserva','Saldo','Situação','Ações'],a.slice(page*n,page*n+n).map(p=>'<tr data-act="'+(pr?'quote':'info')+'" data-id="'+p.id+'"><td>'+summary(p)+'</td>'+(pr?'<td>'+money(p.price)+'</td><td>'+money(p.quote?.amount)+'</td><td>'+(p.quote?money(p.price-p.quote.amount):'—')+'</td><td>'+b('Comparar','quote',p.id,'tiny')+'</td>':'<td><b>'+(avail(p)??'—')+'</b></td><td>'+money(p.price)+'</td><td>'+held(p)+'</td><td>'+(p.q??'—')+'</td><td>'+stockTag(p)+'</td><td>'+b('Movimentar','move',p.id,'tiny')+'</td>')+'</tr>').join('')):empty('Nenhum produto encontrado.'))+'<div class="between pager"><small>'+a.length+' produtos · Página '+(page+1)+' de '+Math.max(1,Math.ceil(a.length/n))+'</small><div class="flex">'+(page?b('Anterior','page',page-1,'tiny'):'')+((page+1)*n<a.length?b('Próxima','page',page+1,'tiny'):'')+'</div></div>'
 }
 function info(p){
- modal('Ficha do produto',pic(p).replace('<img','<img class="preview"')+'<h3>'+e(p.name)+'</h3><p>'+e([p.sku,...p.cat,p.number,p.edition,p.cond,p.lang,p.rarity,p.location].filter(Boolean).join(' · '))+'</p><div class="between"><b class="big">'+money(p.price)+'</b>'+stockTag(p)+'</div><p>Saldo '+(p.q??'não informado')+' · Reservas '+held(p)+' · Livre '+(avail(p)??'—')+'</p>'+(p.flag?'<p class="note warn">'+e(p.flag)+'</p>':'')+'<div class="actions">'+b('Editar','edit',p.id)+b('Movimentar','move',p.id,'primary')+b('Comparar preço','quote',p.id)+(avail(p)>0&&!p.hidden?b('Vender','sell',p.id)+b('Abrir leilão','lot',p.id):'')+'</div><hr><p>'+e(p.desc)+'</p>'+(p.url?'<a target="_blank" rel="noopener" href="'+e(p.url)+'">Ficha original ↗</a>':''))
+ modal('Ficha do produto',pic(p).replace('<img','<img class="preview"')+'<h3>'+e(p.name)+'</h3><p>'+e([p.sku,...p.cat,p.number,p.edition,p.cond,p.lang,p.finish,p.rarity,p.location].filter(Boolean).join(' · '))+'</p><div class="between"><b class="big">'+money(p.price)+'</b>'+stockTag(p)+'</div><p>Saldo '+(p.q??'não informado')+' · Reservas '+held(p)+' · Livre '+(avail(p)??'—')+'</p>'+(p.flag?'<p class="note warn">'+e(p.flag)+'</p>':'')+'<div class="actions">'+b('Editar','edit',p.id)+b('Movimentar','move',p.id,'primary')+b('Comparar preço','quote',p.id)+(idOf(p)?b('Ver variações','dx-card',idOf(p)):'')+(avail(p)>0&&!p.hidden?b('Vender','sell',p.id)+b('Abrir leilão','lot',p.id):'')+'</div><hr><p>'+e(p.desc)+'</p>'+(p.url?'<a target="_blank" rel="noopener" href="'+e(p.url)+'">Ficha original ↗</a>':''))
 }
 function edit(p={}){
  photo=''
@@ -87,8 +91,8 @@ function quote(p){
  selected=p.id;quotes=[]
  modal('Comparar preço',summary(p)+'<p>Preço da loja · <b>'+money(p.price)+'</b></p>'+(p.quote?'<div class="note">Referência '+money(p.quote.amount)+' · '+e(p.quote.origin)+' · '+dt(p.quote.time)+'<br>Diferença '+money(p.price-p.quote.amount)+'</div>':'')+'<form id="search"><label class="full">Nome exato da carta<input required name="term" value="'+e(p.name.replace(/\s*\([^)]+\)$/,''))+'"></label>'+submit('Consultar MYP Cards')+'</form><p>Fonte · <a href="https://mypcards.com/" target="_blank" rel="noopener">MYP Cards ↗</a> · valores em reais, sujeitos à disponibilidade.</p><div id="matches"></div><hr><form id="quote" data-id="'+p.id+'">'+cash('amount','Referência manual (R$)')+fields('origin','Fonte','Cotação manual','text','required')+submit('Salvar referência')+'</form>')
 }
-async function compare(term){
- const target=$('#matches');target.textContent='Consultando…'
+async function compare(term,panel){
+ const target=panel||$('#matches');target.textContent='Consultando…'
  try{
  const last=Number(localStorage.getItem('lastMyp')||0);if(Date.now()-last<6200)throw Error('Aguarde alguns segundos entre consultas.')
  localStorage.setItem('lastMyp',Date.now())
@@ -103,52 +107,37 @@ async function compare(term){
  if(c.min_price)list.push([c.min_price,'Menor geral · '+(c.min_price_condition||'sem condição')])
  return '<h3>'+e(name)+'</h3>'+list.filter(([v])=>Number(v)>0).map(([v,label])=>{
  const j=quotes.push({amount:cents(v),origin:('MYP Cards · '+name+' · '+label).slice(0,149)})-1
- return '<div class="line"><span class="grow">'+e(label)+'<br>'+money(cents(v))+'</span>'+b('Usar referência','useQuote',j,'tiny')+'</div>'}).join('')+(!list.length?'<p>Sem ofertas.</p>':'')
+ return '<div class="line"><span class="grow">'+e(label)+'<br>'+money(cents(v))+'</span>'+(panel?'':b('Usar referência','useQuote',j,'tiny'))+'</div>'}).join('')+(!list.length?'<p>Sem ofertas.</p>':'')
  }).join('')||'Nenhum resultado exato.'
- }catch(err){target.innerHTML='<p class="note warn">Consulta indisponível. '+e(err.message)+' Confira a referência no site e registre manualmente.</p>'}
+ }catch(err){target.innerHTML='<p class="note warn">Consulta indisponível. '+e(err.message)+' Confira a referência no site.</p>'}
+ finally{if(panel)panel.insertAdjacentHTML('afterbegin','<p>Fonte · <a href="https://mypcards.com" target="_blank" rel="noopener">MYP Cards ↗</a></p>')}
 }
-function scanner(){return heading('Scanner de cartas','','Comparação visual local com as 32 cartas avulsas do catálogo inicial.')+'<div class="duo"><div class="box"><h2>Identificar uma carta</h2><p>Fotografe de frente, em pé, sem reflexos. Preencha o quadro com uma única carta.</p><label class="drop">Escolher foto ou usar a câmera<input id="scanFile" type="file" accept="image/*"></label><div id="sample"></div>'+b('Testar com uma carta do catálogo','demo')+'<p>A foto de consulta não é enviada. Confira número, edição e idioma antes da entrada. O scanner não verifica autenticidade.</p></div><div class="box"><h2>Possíveis correspondências</h2><div id="matches">'+empty('Aguardando imagem.')+'</div></div></div>'}
 async function imageFrom(url){
  let i=new Image();i.src=url;await i.decode();return i
 }
-function vector(i){
- let c=document.createElement('canvas');c.width=12;c.height=16;const ctx=c.getContext('2d');ctx.drawImage(i,0,0,12,16)
- return [...ctx.getImageData(0,0,12,16).data].filter((v,j)=>j%4!==3)
-}
-async function scan(url){
- let m=$('#matches'),i=await imageFrom(url),v=vector(i)
- if(!m.isConnected)return
- $('#sample').innerHTML='';i.style='height:190px;max-width:100%;object-fit:contain;display:block;margin:12px auto';$('#sample').append(i)
- m.textContent='Comparando as imagens…'
- const scores=await Promise.all(seed.filter(x=>x.cat.includes('Cartas Avulsas')).map(async x=>{
- const a=vector(await imageFrom(x.image))
- return {p:goods(x.id),diff:sum(v.map((n,k)=>Math.abs(n-a[k])))/v.length}
- }))
- scores.sort((a,b)=>a.diff-b.diff)
- m.innerHTML='<p>'+(scores[0].diff>42?'Baixa semelhança. Tente outra foto ou cadastre manualmente.':'Sugestões por semelhança de cor e composição.')+'</p>'+scores.slice(0,3).map(({p})=>'<div class="line">'+summary(p)+b('Conferir','info',p.id,'tiny')+b('Entrada','move',p.id,'tiny')+'</div>').join('')+b('Cadastrar outra carta','edit',0);m.scrollIntoView({block:'nearest'})
-}
 function shop(){
+ const collection=['album','camera'].includes(view)
  const words=['','Arena MaximuX','MaximuX TCG','Atelier MaximuX']
  const titles=['','Mega Gengar <em>ex</em>','Sua coleção, <em>sua escolha.</em>','Cartas que <em>contam histórias.</em>']
  const featured=[1091,1021,1110,1106,1172,1011,899,1166].map(goods).filter(p=>p&&!p.hidden&&avail(p)>0)
  const f=featured.filter(p=>p.number).slice(0,3).reverse()
  const old=theme==='2'?'../v2/':'../'
- root.innerHTML='<div class="shop"><header class="between">'+brand()+'<nav>'+b('Loja','go','shop',view==='shop'?'active':'')+b('Leilões','go','auction',view==='auction'?'active':'')+'<a href="'+old+'#meta">Meta & decks</a>'+b('Minhas cartas','collection')+b('Gestão','go','stock')+'</nav><div class="actions">'+themePick()+b(icon('orders')+' '+sum(Object.values(bag)),'cart')+'</div></header>'+
- (view==='auction'?lots(true):front(f,words,titles)+'<div class="categories">'+['Todos','Cartas Avulsas','Booster Box','Box Colecionável','Acessórios','Pré Venda'].map(t=>b(t,'category',t,(cat||'Todos')===t?'active':'')).join('')+'</div><div id="catalog">'+tools()+'</div><div id="show"></div>')+'<footer class="between"><small>Demonstração · sem cobrança real · Estoque do piloto · '+(local?'SQLite local':'Somente neste navegador')+'</small><a href="'+old+'">Abrir experiência de colecionador ↗</a>'+installButton()+b('Painel da loja','go','stock')+'</footer></div>'
- if(view!=='auction')show()
+ root.innerHTML='<div class="shop"><header class="between">'+brand()+'<nav>'+b('Loja','go','shop',view==='shop'?'active':'')+b('Leilões','go','auction',view==='auction'?'active':'')+'<a href="'+old+'#meta">Meta & decks</a>'+b('Minhas cartas','go','album',collection?'active':'')+b('Gestão','go','stock')+'</nav><div class="actions">'+themePick()+b(icon('orders')+' '+sum(Object.values(bag)),'cart')+'</div></header>'+
+ (collection?library.panel():view==='auction'?lots(true):front(f,words,titles)+'<div class="categories">'+b(icon('scan')+' Escanear','go','camera')+['Todos','Cartas Avulsas','Booster Box','Box Colecionável','Acessórios','Pré Venda'].map(t=>b(t,'category',t,(cat||'Todos')===t?'active':'')).join('')+'</div><div id="catalog">'+tools()+'</div><div id="show"></div>')+'<footer class="between"><small>Demonstração · sem cobrança real · Estoque do piloto · '+(local?'SQLite local':'Somente neste navegador')+'</small><a href="'+old+'">Abrir experiência de colecionador ↗</a>'+installButton()+b('Painel da loja','go','stock')+'</footer></div>'
+ if(view!=='auction'&&!collection)show()
  tick()
 }
 function show(){
  const priority=[1091,1110,1021,1106,1172,1011,1166,1104]
  const a=filtered().filter(x=>!x.hidden).sort((a,b)=>Number(avail(b)>0)-Number(avail(a)>0)||(priority.includes(a.id)?priority.indexOf(a.id):99)-(priority.includes(b.id)?priority.indexOf(b.id):99))
- $('#show').innerHTML='<div class="pageTitle"><h2>'+e(cat||'Catálogo')+'</h2><small>'+a.length+' produtos</small></div><div class="showcase">'+a.slice(0,16*(page+1)).map(p=>'<article class="tile">'+b(pic(p),'product',p.id,'art')+'<p>'+e([p.cat[0],p.lang,p.cond].filter(Boolean).join(' · '))+'</p><h3>'+e(p.name)+'</h3><div class="between"><strong>'+money(p.price)+'</strong>'+(avail(p)>0?b(icon('plus'),'add',p.id,'primary tiny'):stockTag(p))+'</div></article>').join('')+'</div>'+(a.length>16*(page+1)?'<div class="pageTitle">'+b('Mostrar mais','more')+'</div>':'')+(!a.length?empty('Nenhum produto encontrado.'):'')
+ $('#show').innerHTML='<div class="pageTitle"><h2>'+e(cat||'Catálogo')+'</h2><small>'+a.length+' produtos</small></div><div class="showcase">'+a.slice(0,16*(page+1)).map(p=>'<article class="tile">'+b(pic(p),'product',p.id,'art')+'<p>'+e([p.cat[0],p.lang,p.finish,p.cond].filter(Boolean).join(' · '))+'</p><h3>'+e(p.name)+'</h3><div class="between"><strong>'+money(p.price)+'</strong>'+(avail(p)>0?b(icon('plus'),'add',p.id,'primary tiny'):stockTag(p))+'</div></article>').join('')+'</div>'+(a.length>16*(page+1)?'<div class="pageTitle">'+b('Mostrar mais','more')+'</div>':'')+(!a.length?empty('Nenhum produto encontrado.'):'')
 }
 function cart(sale=false){
  const rows=Object.entries(bag).filter(([i,n])=>n>0&&goods(i))
  modal(sale?'Registrar venda':'Sacola',rows.length?rows.map(([i,n])=>'<div class="line">'+pic(goods(i))+'<div class="grow"><b>'+e(goods(i).name)+'</b><p>'+money(n*goods(i).price)+' · '+avail(goods(i))+' livres</p></div><div class="flex">'+b('−','minus',i,'tiny')+n+b('+','plus',i,'tiny')+'</div></div>').join('')+'<div class="between"><h3>Total</h3><b class="big">'+money(sum(rows.map(([i,n])=>n*goods(i).price)))+'</b></div><hr><form id="order">'+fields('buyer','Identificação fictícia','Cliente piloto','text','required maxlength=60')+select('channel','Canal',['Vitrine','Balcão','WhatsApp','MYP Cards'],sale?'Balcão':'Vitrine')+'<small class="full">Reserva no piloto. Não informe dados pessoais nem de pagamento.</small>'+submit('Criar pedido e reservar')+'</form>':empty('Sua sacola está vazia.'))
 }
 function csv(history){
- const rows=history?[['Data','Operação','Produto','Variação','Saldo','Livre','Nota'],...s.log.map(t=>[dt(t.time),t.type,t.name,t.delta,t.q,t.free,t.note])]:[['SKU','Produto','Categoria','Condição','Idioma','Número','Local','Saldo','Reservado','Livre','Preço R$','Custo R$','Referência R$','Fonte','Alerta','URL'],...filtered().map(p=>[p.sku,p.name,p.cat.join(' | '),p.cond,p.lang,p.number,p.location,p.q,held(p),avail(p),...[p.price,p.cost,p.quote?.amount].map(v=>val(v).replace('.',',')),p.quote?.origin,p.flag,p.url])]
+ const rows=history?[['Data','Operação','Produto','Variação','Saldo','Livre','Nota'],...s.log.map(t=>[dt(t.time),t.type,t.name,t.delta,t.q,t.free,t.note])]:[['SKU','Produto','Categoria','Condição','Idioma','Acabamento','Edição','Número','Local','Saldo','Reservado','Livre','Preço R$','Custo R$','Referência R$','Fonte','Alerta','URL'],...filtered().map(p=>[p.sku,p.name,p.cat.join(' | '),p.cond,p.lang,p.finish,p.edition,p.number,p.location,p.q,held(p),avail(p),...[p.price,p.cost,p.quote?.amount].map(v=>val(v).replace('.',',')),p.quote?.origin,p.flag,p.url])]
  const blob=new Blob(['\uFEFF'+rows.map(r=>r.map(x=>'"'+(typeof x==='string'&&/^[\s]*[=+@-]/.test(x)?"'":'')+String(x??'').replaceAll('"','""')+'"').join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=history?'movimentos.csv':'estoque.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
@@ -156,6 +145,7 @@ document.addEventListener('click',async ev=>{
  const el=ev.target.closest('[data-act]');if(!el)return
  ev.preventDefault();const {act,id:arg}=el.dataset,id=Number(arg),p=goods(id)
  try{
+ if(act.startsWith('dx-'))return await library.act(act.slice(3),arg)
  switch(act){
  case 'install':await install();break
  case 'copy':await navigator.clipboard.writeText(location.href);el.textContent='Link copiado';break
@@ -175,19 +165,19 @@ document.addEventListener('click',async ev=>{
  case 'page':page=id;results();$('.tools').scrollIntoView();break
  case 'csv':case 'history':csv(act==='history');break
  case 'review':go('stock');filter=arg;render();break
- case 'demo':await scan(seed.find(x=>x.id===1091).image);break
+ case 'demo':await library.scan(seed.find(x=>x.id===1091).image);break
  case 'add':case 'minus':case 'plus':
  if(act!=='minus'&&(bag[id]||0)>=avail(p))throw Error('Não há mais unidades livres.')
  bag[id]=(bag[id]||0)+(act==='minus'?-1:1);if(!bag[id])delete bag[id]
- if(view==='shop')render()
+ if(view==='shop'||view==='album'||view==='camera')render()
  if(act==='add'){dlg.close();toast('Adicionado à sacola')}else cart(view!=='shop')
  break
  case 'cart':cart();break
- case 'product':modal(p.name,pic(p).replace('<img','<img class="preview"')+'<div class="between"><b class="big">'+money(p.price)+'</b>'+stockTag(p)+'</div><p>'+e([p.edition,p.lang,p.cond,p.rarity].filter(Boolean).join(' · '))+'</p><p>'+e(p.desc)+'</p>'+(avail(p)>0?b('Adicionar à sacola','add',id,'primary'):'')+'<p>Operação simulada no piloto.</p>');break
+ case 'product':modal(p.name,pic(p).replace('<img','<img class="preview"')+'<div class="between"><b class="big">'+money(p.price)+'</b>'+stockTag(p)+'</div><p>'+e([p.edition,p.lang,p.finish,p.cond,p.rarity].filter(Boolean).join(' · '))+'</p><p>'+e(p.desc)+'</p>'+(avail(p)>0?b('Adicionar à sacola','add',id,'primary'):'')+(idOf(p)?b('Ver versões e coleção','dx-card',idOf(p)):'')+'<p>Operação simulada no piloto.</p>');break
  case 'category':cat=arg==='Todos'?'':arg;page=0;render();$('#catalog').scrollIntoView();break
  case 'explore':$('#catalog').scrollIntoView({behavior:'smooth'});break
  case 'more':page++;show();break
- case 'collection':location.href=(theme==='2'?'../v2/':'../')+'#cartas';break
+ case 'collection':go('album');break
  }
  }catch(err){error(err)}
 })
@@ -195,6 +185,7 @@ document.addEventListener('submit',async ev=>{
  ev.preventDefault();const f=ev.target,a=Object.fromEntries(new FormData(f)),type=f.id,pid=Number(f.dataset.id||a.pid||0)
  const button=f.querySelector('button.primary');button.disabled=true
  try{
+ if(type.startsWith('dex'))return await library.save(f,a)
  let cmd={type,pid}
  if(type==='product')cmd={...a,pid,type,photo:undefined,image:photo,qty:+a.qty,min:+a.min,price:cents(a.price),cost:a.cost===''?null:cents(a.cost)}
  if(type==='move')cmd={...cmd,qty:+a.qty,kind:a.kind,note:a.note}
@@ -217,12 +208,13 @@ document.addEventListener('change',async ev=>{
  if(t.id==='pid')t.form.elements.open.value=val(goods(t.value).price)
  if(t.files?.length){
   const url=URL.createObjectURL(t.files[0])
-  try{if(t.id==='scanFile')await scan(url)
+  try{if(t.id==='scanFile'||t.id==='takePhoto') {await library.scan(url);t.value=''}
   if(t.id==='photo'){let i=await imageFrom(url),c=document.createElement('canvas'),scale=Math.min(1,540/Math.max(i.width,i.height));c.width=i.width*scale;c.height=i.height*scale;c.getContext('2d').drawImage(i,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.8);$('#photoState').textContent='Foto pronta para salvar.'}
   }catch{error(Error('Não consegui ler a imagem. Use JPG ou PNG.'))}finally{URL.revokeObjectURL(url)}
  }
 })
 window.addEventListener('focus',async()=>{if(!dlg.open){const r=await read();if(r.rev!==s.rev){s=r;render()}}})
+window.addEventListener('hashchange',()=>go(location.hash.slice(1)||'stock'))
 setInterval(tick,1000);render()
 
 function front(f,words,titles){
