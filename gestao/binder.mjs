@@ -1,6 +1,6 @@
-import {availability} from './availability.mjs?v=shop4'
+import {availability} from './availability.mjs?v=restock1'
 import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=shop4'
-import {createCapture} from './capture.mjs?v=shop4'
+import {createCapture} from './capture.mjs?v=restock1'
 import {loadDex,refresh,details,variantsFor,languages,normalize,numberOf,idOf} from './database.mjs?v=shop4'
 import {crop} from './recognition.mjs'
 import {identify} from './vision.mjs?v=shop4'
@@ -16,7 +16,7 @@ export function binder(api){
  const count=id=>owned(id).reduce((a,x)=>a+x.qty,0)
  const products=id=>state().products.filter(p=>idOf(p)===id&&(admin()||!p.hidden))
  const forSale=api.forSale
- const store=availability({...api,redraw:()=>grid()})
+ const store=availability({...api,card:id=>d?.cards.get(id),redraw:()=>grid()})
  const {showStorePrice}=store
  const deck=()=>mine.decks[mine.active]
  const sum=list=>list.reduce((a,x)=>a+x,0)
@@ -245,7 +245,7 @@ export function binder(api){
   })
  }
  const quick=createCapture({
-  showStorePrice,admin:admin(),action,b,e,modal,dlg,money,option,products,owned,art,sets,tray,go,commit,
+  showStorePrice,inRestock:()=>view()==='reposicao',admin:admin(),action,b,e,modal,dlg,money,option,products,owned,art,sets,tray,go,commit,
   addOwned:v=>update(n=>record(n,v)),
   queue:v=>{
    const rows=tray(),existing=rows.find(x=>!v.photoRef&&x.dex===v.dex&&label(x)===label(v)&&x.price===v.price&&x.cost===v.cost)
@@ -371,6 +371,13 @@ export function binder(api){
  }
  async function act(k,id){
   if(['watch','unwatch','alerts'].includes(k))return store.act(k,id)
+  if(k==='restock'&&admin()){
+   const [dex,language,finish,cond]=JSON.parse(id)
+   const code=Object.keys(languages).find(k=>languages[k]===language)
+   d||=await loadDex()
+   if(view()==='reposicao')return quick.review(d.cards.get(dex),false,code,{finish,cond,language})
+   return
+  }
   if(k==='quick'){mine=read();return quick.review(d.cards.get(id),!!$('#sample canvas'),$('#dxLanguage')?.value||lang)}
   if(k==='correct')return quick.chooseOther()
   if(k==='saved'||k==='continue')return quick.finished(k==='saved')
@@ -444,7 +451,7 @@ export function binder(api){
  }
  async function save(f,a){
   if(f.id==='dexQuick')return quick.save(f)
-  if(f.id==='dexWish')return commit({type:'ops-interest',buyer:a.buyer,lang:a.lang==='Todos'?'':a.lang,cond:a.cond==='Todos'?'':a.cond,finish:a.finish,budget:Math.round(100*a.budget),lines:wants})
+  if(f.id==='dexWish')return commit({type:'ops-interest',aliasId:store.identity(),buyer:a.buyer,lang:a.lang==='Todos'?'':a.lang,cond:a.cond==='Todos'?'':a.cond,finish:a.finish,budget:Math.round(100*a.budget),lines:wants})
   if(f.id==='dexGoal')return update(n=>{n.pokemon=a.name.trim()},draw)
   if(f.id==='dexReview'){
    const id=Number(f.dataset.id)

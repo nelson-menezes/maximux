@@ -1,4 +1,4 @@
-import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=shop4'
+import {samePrint,displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=shop4'
 import {details,languages,numberOf,variantsFor} from './database.mjs?v=shop4'
 
 const glyphs={
@@ -68,7 +68,7 @@ export function createCapture(api){
   const el=$('#lookupCard')
   if(el){el.focus({preventScroll:true});$('#matches').scrollIntoView({block:'start'})}
  }
- function review(c,fromScan=false,preferred=''){
+ function review(c,fromScan=false,preferred='',request=null){
   if(!c)throw Error('Escolha uma carta no catálogo.')
   const versions=()=>admin?products(c.id):owned(c.id)
   const codes=Object.keys(c.names)
@@ -87,7 +87,7 @@ export function createCapture(api){
    input('language','Idioma',codes.map(k=>option(k,languages[k],defaultLang)).join(''))+
    input('finish','Acabamento','')+
 
-   input('cond','Estado',Object.entries(conditions).map(([k,v])=>option(k,k+' · '+v,first?.cond||'NM')).join(''))+
+   input('cond','Estado',Object.entries(conditions).map(([k,v])=>option(k,k+' · '+v,request?.cond||first?.cond||'NM')).join(''))+
    (admin?'<label id="saleLabel">Venda (R$)<input type="number" inputmode="decimal" name="price" min="0.01" step="0.01" placeholder="Definir depois"></label><small class="full" id="saleHelp"></small>':'')+
    '<div class="full priceAndSource"><div id="printNote" aria-live="polite"></div><div id="versionPrice" class="versionPrice" aria-live="polite" hidden></div></div>'+
    (usePhoto?'<label id="saveRef" class="full" hidden><input type="checkbox" name="photoRef"> '+(admin?'Usar esta foto no estoque e na vitrine':'Guardar minha foto nesta coleção')+'</label>':'')+
@@ -167,6 +167,8 @@ export function createCapture(api){
     $('#saveRef').hidden=!finish||finish===pending
    }
    for(const btn of explicit.children)btn.setAttribute('aria-pressed',String(btn.dataset.value===finish))
+   const mismatch=request&&((request.language&&request.language!==languages[code])||(request.finish&&finish&&!samePrint(finish,request.finish)))
+   if(mismatch)info.textContent='Confira a versão solicitada ('+[request.language,request.finish,request.cond].filter(Boolean).join(' · ')+').'
    button.disabled=!finish||!!form.dataset.saving
    refresh()
   }
@@ -185,6 +187,10 @@ export function createCapture(api){
    if(!form.isConnected||seq!==fetchId)return
    f.finish.innerHTML=choices.length===0?option(pending,pending,pending):
     (choices.length>1?'<option value="">Escolher…</option>':'')+choices.map(v=>option(v,v,'')).join('')
+   if(request?.finish&&seq===1){
+    const found=choices.find(v=>samePrint(v,request.finish))
+    if(found)f.finish.value=found
+   }
    f.finish.disabled=false
    if(choices.length>1){
     for(const v of choices){
@@ -238,7 +244,7 @@ export function createCapture(api){
     '<b>'+total+(total===1?' cópia':' cópias')+(admin?' no estoque':' na coleção')+'</b>'+
     '<small>'+e([v.lang,v.finish,v.cond].join(' · '))+'</small>'+
     (admin&&item.hidden?'<p>Salva no estoque, oculta na vitrine.</p>':'')+
-    '<div class="scanButtons">'+(fromScanner?'<label class="pickPhoto primary">'+glyph('camera')+'Escanear próxima<input id="nextPhoto" type="file" accept="image/*" capture="environment"></label>':action('Continuar no catálogo','continue','','primary'))+
+    '<div class="scanButtons">'+(fromScanner?'<label class="pickPhoto primary">'+glyph('camera')+'Escanear próxima<input id="nextPhoto" type="file" accept="image/*" capture="environment"></label>':action(api.inRestock()?'Voltar à reposição':'Continuar no catálogo','continue','','primary'))+
     action(admin?'Ver no estoque':'Ver na coleção','saved')+'</div>'+
     (fromScanner?action('Concluir','continue','','bare'):'')+'</div>')
   }catch(err){delete form.dataset.saving;throw err}

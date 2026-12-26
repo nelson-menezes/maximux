@@ -1,17 +1,26 @@
 import {idOf,languages,numberOf} from './database.mjs?v=shop4'
 import {samePrint} from './prints.mjs?v=shop4'
 
+import {fitsRequest} from './operations.mjs?v=restock1'
+
 const bell='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 3 8H3c1-2 3-3 3-8M10 21h4"/></svg>'
 
 export function availability(api){
  const {state,forSale,b,icon,money,e,commit,modal,dlg,personal,shopArea}=api
  const sessionKey=personal+'-alerts'
  const owner=()=>localStorage.getItem(sessionKey)
+ const identity=()=>{
+  const saved=owner()
+  if(saved)return saved
+  const key=crypto.randomUUID()
+  localStorage.setItem(sessionKey,key)
+  return key
+ }
  const watches=()=>{
   const key=owner()
   return key?(state().interests||[]).filter(v=>v.watcher===key):[]
  }
- const match=(p,v)=>idOf(p)===v.dex&&forSale(p)&&(!v.lang||p.lang===v.lang)&&(!v.cond||p.cond===v.cond)&&(!v.finish||samePrint(p.finish,v.finish))
+ const match=(p,v)=>idOf(p)===v.dex&&forSale(p)&&fitsRequest(p,v)
  const offers=v=>state().products.filter(p=>match(p,v)).sort((a,b)=>a.price-b.price)
  const active=v=>watches().find(w=>w.dex===v.dex&&w.lang===v.lang&&w.cond===v.cond&&samePrint(w.finish,v.finish))
  const spec=(c,code='',finish='',cond='')=>({dex:c.id,name:c.name+' · '+numberOf(c),lang:languages[code]||'',finish,cond})
@@ -93,14 +102,14 @@ export function availability(api){
  async function act(k,id){
   if(!shopArea)return
   if(k==='alerts')return alerts()
-  let watcher=owner()
-  if(!watcher){watcher=crypto.randomUUID();localStorage.setItem(sessionKey,watcher)}
+  const watcher=identity()
   const v=k==='watch'?JSON.parse(id):watches().find(w=>w.id===Number(id))
   if(!v)return refresh()
   if(k==='watch'&&offers(v).length)return refresh()
-  await commit({type:'ops-watch',watcher,remove:k==='unwatch',dex:v.dex,name:v.name,lang:v.lang,cond:v.cond,finish:v.finish})
+  const c=api.card(v.dex)
+  await commit({type:'ops-watch',edition:c?.set.name,image:c?.images.pt||c?.images.en,watcher,remove:k==='unwatch',dex:v.dex,name:v.name,lang:v.lang,cond:v.cond,finish:v.finish})
   refresh()
   if(!dlg.open)api.toast(k==='watch'?'Aviso ativado neste navegador.':'Aviso cancelado.')
  }
- return {showStorePrice,detail,tile,notice,refresh,act}
+ return {identity,showStorePrice,detail,tile,notice,refresh,act}
 }

@@ -1,5 +1,6 @@
 import {corpusUrl,samePrint} from './prints.mjs?v=shop4'
 import {idOf} from './database.mjs?v=shop4'
+export const fitsRequest=(p,v)=>(!v.lang||p.lang===v.lang)&&(!v.cond||p.cond===v.cond)&&(!v.finish||samePrint(p.finish,v.finish))
 export const day=86400000
 export const pre=p=>p.cat.includes('Pré Venda')
 export const digital=p=>p.id===122||p.cat.some(c=>/código/i.test(c))
@@ -12,6 +13,23 @@ export const pending=o=>o.lines.some(l=>l.wait>0)
 export const expired=o=>!o.status&&o.expires&&o.expires<=Date.now()
 export const variant=(p,v)=>idOf(p)===v.dex&&p.lang===v.lang&&p.cond===v.cond&&(p.finish||'A conferir')===v.finish
 export const personalSeed=({album,samples,decks})=>({rev:0,active:0,decks:[decks[0]],owned:[...album,...samples.slice(0,5)].map((c,i)=>({id:c.dex,lang:c.lang,qty:i%7===0?3:1,cond:'NM',finish:i>=29?'Holo':'Normal'})).filter((v,i,a)=>a.findIndex(x=>x.id===v.id)===i)})
+// Upgrade only the original sample demand. User-entered records are retained.
+export function sampleDemand(s){
+ const original=s.interests?.find(v=>v.dex==='me01-119'&&v.buyer==='Lia Costa'&&!v.watcher)
+ if(!original||s.demandExample)return false
+ s.demandExample=true
+ const art=path=>'https://assets.tcgdex.net/pt/'+path+'/low.webp'
+ for(const v of s.interests)if(v.dex==='me01-119'){
+  v.edition='Megaevolução';v.image=art('me/me01/119')
+ }
+ const buyers=['Lia Costa','Bia Prado','Caio Reis','Theo Silva','Ana Lima']
+ for(const [i,buyer] of buyers.entries()){
+  const sample={buyer,qty:1,cond:'NM',lang:'Português',time:original.time-i*day}
+  s.interests.push({...sample,dex:'sv08.5-025',name:'Glaceon · 025/131',edition:'Evoluções Prismáticas',image:art('sv/sv08.5/025'),finish:i<3?'Reverse Holo':'Holo'})
+  if(i<2)s.interests.push({...sample,dex:'sv03.5-199',name:'Charizard ex · 199/165',edition:'151',image:art('sv/sv03.5/199'),finish:'Holo'})
+ }
+ return true
+}
 export function demoState(products,{samples},now=Date.now()){
  const s={rev:500,products:structuredClone(products),orders:[],lots:[],log:[],offers:[],breaks:[],purchases:[],ledger:[],interests:[],expenses:[]}
  const get=id=>s.products.find(x=>x.id===id)
@@ -55,6 +73,7 @@ export function demoState(products,{samples},now=Date.now()){
   const p=get(pid)
   s.log.push({time:now,type:'Reserva',name:p.name,pid,delta:0,q:p.q,free:p.q-1,note:'Cenário inicial'})
  }
+ sampleDemand(s)
  return s
 }
 export function operate(s,a,{need,text,number,now,id,log,free,product}){
@@ -100,7 +119,7 @@ export function operate(s,a,{need,text,number,now,id,log,free,product}){
   const list=s.interests??=[]
   const pos=list.findIndex(v=>v.watcher===watcher&&v.dex===dex&&v.lang===lang&&v.cond===cond&&samePrint(v.finish,finish))
   if(a.remove){if(pos>=0)list.splice(pos,1)}
-  else if(pos<0)list.unshift({id,watcher,buyer:'Colecionador',time:now,dex,name,lang,finish,cond,qty:1,budget:null})
+  else if(pos<0)list.unshift({id,watcher,edition:String(a.edition||'').slice(0,160),image:String(a.image||'').startsWith('https://assets.tcgdex.net/')?a.image:'',buyer:'Colecionador',time:now,dex,name,lang,finish,cond,qty:1,budget:null})
   break
  }
  case 'ops-interest':
@@ -108,7 +127,8 @@ export function operate(s,a,{need,text,number,now,id,log,free,product}){
    const buyer=text(a.buyer,60),dex=text(v.dex),name=text(v.name,210),qty=number(v.qty)
    const cond=String(a.cond||''),lang=String(a.lang||''),finish=String(a.finish||''),budget=a.budget?number(a.budget):null
    const list=s.interests??=[],prior=list.find(x=>!x.watcher&&x.buyer===buyer&&x.dex===dex&&x.cond===cond&&x.lang===lang&&x.finish===finish)
-   if(prior)Object.assign(prior,{qty,time:now,budget});else list.unshift({buyer,dex,name,qty,time:now,cond,lang,finish,budget})
+   const aliasId=buyer==='Colecionador'&&a.aliasId?text(a.aliasId,60):''
+   if(prior)Object.assign(prior,{qty,time:now,budget,aliasId});else list.unshift({buyer,dex,name,qty,time:now,cond,lang,finish,budget,aliasId})
   }
   break
  case 'ops-credit':ledger(text(a.buyer,60),number(a.amount),text(a.note));break

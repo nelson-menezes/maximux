@@ -7,11 +7,11 @@ if(!shopArea&&customerPages.has(route())){
  location.replace('../loja/'+location.search+location.hash)
  await new Promise(()=>{})
 }
-const workspace=shopArea?null:(await import('./workspace.mjs?v=shop4')).workspace
-import {demoState,personalSeed,threshold,pre,digital} from './operations.mjs?v=shop4'
-import {binder} from './binder.mjs?v=shop4'
+const workspace=shopArea?null:(await import('./workspace.mjs?v=restock1')).workspace
+import {demoState,sampleDemand,personalSeed,threshold,pre,digital} from './operations.mjs?v=restock1'
+import {binder} from './binder.mjs?v=restock1'
 import {idOf} from './database.mjs?v=shop4'
-import {apply,initial,free,reserved,product,listed} from './core.mjs?v=shop4'
+import {apply,initial,free,reserved,product,listed} from './core.mjs?v=restock1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('dialog'),params=new URLSearchParams(location.search)
 const local=location.hostname==='127.0.0.1'&&location.port==='4377',demo=!local&&(params.has('demo')?params.get('demo')==='1':!localStorage.getItem('maximux-piloto-1'))
 const key=demo?'mx-training-1':'maximux-piloto-1',personal=demo?'mx-training-album-1':'mx-binder-v1',transfer=demo?'mx-training-transfer':'mx-transfer'
@@ -27,6 +27,10 @@ function reset(){
  location.reload()
 }
 if(demo&&!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(demoState(seed,examples)))
+if(demo){
+ const saved=JSON.parse(localStorage.getItem(key))
+ if(sampleDemand(saved)){saved.rev++;localStorage.setItem(key,JSON.stringify(saved))}
+}
 if(demo&&!localStorage.getItem(personal))localStorage.setItem(personal,JSON.stringify(personalSeed(examples)))
 const read=()=>local?fetch('/state',{cache:'no-store'}).then(r=>r.json()):JSON.parse(localStorage.getItem(key))||initial(seed)
 let s=await read(),theme=params.get('tema')||localStorage.getItem('mx-theme')||'3',view=route(),query='',cat='',filter='',page=0,bag=JSON.parse(localStorage.getItem(bagKey)||"{}"),photo='',clock,viewBefore='shop'
@@ -56,6 +60,12 @@ async function commit(a){
 }
 function storeChanged(next){
  if(dlg.open){
+  if(!shopArea&&['reposicao','dashboard','report'].includes(view)){
+   if(!dlg.dataset.refresh){
+    dlg.dataset.refresh='1'
+    dlg.addEventListener('close',async()=>{delete dlg.dataset.refresh;const latest=await read();if(latest.rev!==s.rev)storeChanged(latest)},{once:true})
+   }
+  }
   if(shopArea&&dlg.querySelector('#dexQuick,#dexVariant,#myAlerts')){s=next;library.refreshShop()}
   return
  }
@@ -73,8 +83,8 @@ async function install(){
 const persist=()=>localStorage.setItem(bagKey,JSON.stringify(bag))
 const library=binder({forSale,initialCard:params.get('carta'),stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag})
 paths.pos=paths.orders;paths.catalogue=paths.report;paths.offers=paths.orders
-Object.assign(paths,{dashboard:paths.report,shipping:paths.stock,purchases:paths.orders,breaks:paths.stock,clients:'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',finance:paths.price,settings:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M10 15v6'})
-const menu={dashboard:'Visão geral',pos:'Balcão',orders:'Pedidos',shipping:'Expedição',stock:'Estoque',scan:'Adicionar carta',catalogue:'Catálogo de cartas',purchases:'Compras e pré-venda',offers:'Recompra',lots:'Leilões',breaks:'Box Break',clients:'Clientes e créditos',price:'Preços',finance:'Financeiro',report:'Indicadores',log:'Movimentações',settings:'Preferências'}
+Object.assign(paths,{reposicao:'M20 7V3l-3 3a9 9 0 1 0 3.4 10M20 3v6h-6M12 8v8M8 12h8',dashboard:paths.report,shipping:paths.stock,purchases:paths.orders,breaks:paths.stock,clients:'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',finance:paths.price,settings:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M10 15v6'})
+const menu={dashboard:'Visão geral',pos:'Balcão',orders:'Pedidos',shipping:'Expedição',stock:'Estoque',reposicao:'Reposição',scan:'Adicionar carta',catalogue:'Catálogo de cartas',purchases:'Compras e pré-venda',offers:'Recompra',lots:'Leilões',breaks:'Box Break',clients:'Clientes e créditos',price:'Preços',finance:'Financeiro',report:'Indicadores',log:'Movimentações',settings:'Preferências'}
 const themePick=()=>'<select aria-label="Visual" class="theme" id="theme">'+['01 · Arena','02 · Original','03 · Atelier'].map((t,j)=>'<option value="'+(j+1)+'" '+(+theme===j+1?'selected':'')+'>'+t+'</option>').join('')+'</select>'
 const brand=()=>'<div class="brand" data-act="go" data-id="'+home+'"><img src="marca.png" alt="">MaximuX<i>TCG</i></div>'
 const heading=(t,a='',sub='')=>'<div class="pageTitle"><div><h1>'+t+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="actions">'+a+'</div></div>'

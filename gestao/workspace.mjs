@@ -1,5 +1,5 @@
-import {sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=shop4'
-import {samePrint} from './prints.mjs?v=shop4'
+import {fitsRequest,sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=restock1'
+import {restockPanel} from './restock.mjs?v=restock1'
 import {idOf} from './database.mjs?v=shop4'
 export function workspace(api){
  const {b,e,money,dt,modal,commit,toast,heading,metrics,tag,goods,avail,summary,number,fields,cash,select,submit,render,go,examples,demo}=api
@@ -46,6 +46,7 @@ export function workspace(api){
   ]
   return heading('Visão geral',b('Adicionar carta','go','scan')+b('+ Nova venda','go','pos','primary'),'Últimos 30 dias · '+orders.length+' pedidos pagos')+
    metrics([['Vendas',money(gross),'Inclui crédito da loja'],['Lucro bruto¹',money(gain),gross?'Margem de '+(gain/gross*100).toFixed(1).replace('.',',')+'%':'Sem vendas'],['Despesas',money(expense(since)),'Operacionais'],['A receber',money(value(open)),open.length+' reservas']])+
+   restockPanel(api,true)+
    '<div class="duo">'+box('Histórico de vendas','<p>Períodos de 30 dias até a data indicada</p>'+chart+'<div class="legend"><span>Vendas</span><span>Lucro bruto positivo</span></div><hr>'+line('Resultado estimado¹','<b>'+money(gain-expense(since))+'</b>')+b('Ver financeiro','go','finance','bare'))+
    box('Para resolver',tasks.map(([n,t,v,h])=>b('<strong>'+n+'</strong><span class="grow">'+t+'</span><small>'+h+' ›</small>',v==='stock'||v==='audit'?'review':'go',v==='stock'?t:v==='audit'?'A conferir':v,'task')).join(''))+'</div>'+
    box('Últimas reservas',open.slice(0,4).map(o=>line(e('#'+o.id+' · '+o.buyer)+'<br><small>'+e(o.channel)+' · '+dt(o.time)+'</small>',button(money(total(o)),'pay',o.id))).join('')||blank)+note('¹ Itens sem custo informado ficam fora do lucro. Resultado antes de taxas e impostos.')
@@ -94,7 +95,7 @@ export function workspace(api){
    wants.set(key,{...v,qty:(wants.get(key)?.qty||0)+v.qty})
   }
   const cold=s.products.filter(p=>!map.has(p.id)&&avail(p)>0&&!pre(p)&&!digital(p)).sort((a,b)=>b.price*avail(b)-a.price*avail(a))
-  return box('Demanda por carta',note('Interesses registrados, descontando as cópias disponíveis da edição.')+([...wants.values()].map(v=>({...v,need:Math.max(0,v.qty-sum(s.products.filter(p=>(idOf(p)===v.dex||'sku-'+p.id===v.dex)&&!p.hidden&&p.price>0&&(!v.lang||v.lang===p.lang)&&(!v.cond||v.cond===p.cond)&&(!v.finish||samePrint(v.finish,p.finish))&&(!v.budget||v.budget>=p.price)).map(avail)))})).sort((a,b)=>b.need-a.need).map(v=>line(e([v.name,v.lang,v.finish,v.cond,v.budget?'até '+money(v.budget):''].filter(Boolean).join(' · '))+note(v.qty+' solicitadas · faltam '+v.need),v.dex.startsWith('sku-')?b('Produto','info',v.dex.slice(4),'tiny'):b('Ver carta','dx-card',v.dex,'tiny'))).join('')||blank))+box('Saídas nos últimos 90 dias',[...map.entries()].sort((a,b)=>b[1].n-a[1].n).slice(0,10).map(([id,r])=>line(summary(goods(id)),r.n+' un. · lucro '+money(r.gain))).join('')||blank)+box('Sem vendas registradas em 90 dias',note(cold.length+' produtos · dez maiores saldos em valor de venda')+cold.slice(0,10).map(p=>line(summary(p),b(money(p.price*avail(p)),'info',p.id,'tiny'))).join(''))
+  return box('Demanda por carta',b('Ver fila de reposição','go','reposicao','bare')+note('Interesses registrados, descontando as cópias disponíveis da edição.')+([...wants.values()].map(v=>({...v,need:Math.max(0,v.qty-sum(s.products.filter(p=>(idOf(p)===v.dex||'sku-'+p.id===v.dex)&&!p.hidden&&p.price>0&&fitsRequest(p,v)&&(!v.budget||v.budget>=p.price)).map(avail)))})).sort((a,b)=>b.need-a.need).map(v=>line(e([v.name,v.lang,v.finish,v.cond,v.budget?'até '+money(v.budget):''].filter(Boolean).join(' · '))+note(v.qty+' solicitadas · faltam '+v.need),v.dex.startsWith('sku-')?b('Produto','info',v.dex.slice(4),'tiny'):b('Ver carta','dx-card',v.dex,'tiny'))).join('')||blank))+box('Saídas nos últimos 90 dias',[...map.entries()].sort((a,b)=>b[1].n-a[1].n).slice(0,10).map(([id,r])=>line(summary(goods(id)),r.n+' un. · lucro '+money(r.gain))).join('')||blank)+box('Sem vendas registradas em 90 dias',note(cold.length+' produtos · dez maiores saldos em valor de venda')+cold.slice(0,10).map(p=>line(summary(p),b(money(p.price*avail(p)),'info',p.id,'tiny'))).join(''))
  }
  function settings(){
   const r=state().rules||{}
@@ -162,5 +163,5 @@ export function workspace(api){
    const el=document.querySelector('#remain');el.textContent='A pagar '+money(Number(el.dataset.total)-Math.round(ev.target.value*100))
   }
  })
- return {dashboard,orders,inventory,purchases,shipping,breaks,clients,finance,insights,settings,act,save,buyerInput,demoLink}
+ return {dashboard,reposicao:()=>restockPanel(api),orders,inventory,purchases,shipping,breaks,clients,finance,insights,settings,act,save,buyerInput,demoLink}
 }
