@@ -1,5 +1,6 @@
-import {sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=store3'
-import {idOf} from './database.mjs?v=store3'
+import {sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=shop4'
+import {samePrint} from './prints.mjs?v=shop4'
+import {idOf} from './database.mjs?v=shop4'
 export function workspace(api){
  const {b,e,money,dt,modal,commit,toast,heading,metrics,tag,goods,avail,summary,number,fields,cash,select,submit,render,go,examples,demo}=api
  const state=api.state
@@ -93,7 +94,7 @@ export function workspace(api){
    wants.set(key,{...v,qty:(wants.get(key)?.qty||0)+v.qty})
   }
   const cold=s.products.filter(p=>!map.has(p.id)&&avail(p)>0&&!pre(p)&&!digital(p)).sort((a,b)=>b.price*avail(b)-a.price*avail(a))
-  return box('Demanda por carta',note('Interesses registrados, descontando as cópias disponíveis da edição.')+([...wants.values()].map(v=>({...v,need:Math.max(0,v.qty-sum(s.products.filter(p=>(idOf(p)===v.dex||'sku-'+p.id===v.dex)&&!p.hidden&&(!v.lang||v.lang===p.lang)&&(!v.cond||v.cond===p.cond)&&(!v.finish||v.finish===p.finish)&&(!v.budget||v.budget>=p.price)).map(avail)))})).sort((a,b)=>b.need-a.need).map(v=>line(e([v.name,v.lang,v.finish,v.cond,v.budget?'até '+money(v.budget):''].filter(Boolean).join(' · '))+note(v.qty+' solicitadas · faltam '+v.need),v.dex.startsWith('sku-')?b('Produto','info',v.dex.slice(4),'tiny'):b('Ver carta','dx-card',v.dex,'tiny'))).join('')||blank))+box('Saídas nos últimos 90 dias',[...map.entries()].sort((a,b)=>b[1].n-a[1].n).slice(0,10).map(([id,r])=>line(summary(goods(id)),r.n+' un. · lucro '+money(r.gain))).join('')||blank)+box('Sem vendas registradas em 90 dias',note(cold.length+' produtos · dez maiores saldos em valor de venda')+cold.slice(0,10).map(p=>line(summary(p),b(money(p.price*avail(p)),'info',p.id,'tiny'))).join(''))
+  return box('Demanda por carta',note('Interesses registrados, descontando as cópias disponíveis da edição.')+([...wants.values()].map(v=>({...v,need:Math.max(0,v.qty-sum(s.products.filter(p=>(idOf(p)===v.dex||'sku-'+p.id===v.dex)&&!p.hidden&&p.price>0&&(!v.lang||v.lang===p.lang)&&(!v.cond||v.cond===p.cond)&&(!v.finish||samePrint(v.finish,p.finish))&&(!v.budget||v.budget>=p.price)).map(avail)))})).sort((a,b)=>b.need-a.need).map(v=>line(e([v.name,v.lang,v.finish,v.cond,v.budget?'até '+money(v.budget):''].filter(Boolean).join(' · '))+note(v.qty+' solicitadas · faltam '+v.need),v.dex.startsWith('sku-')?b('Produto','info',v.dex.slice(4),'tiny'):b('Ver carta','dx-card',v.dex,'tiny'))).join('')||blank))+box('Saídas nos últimos 90 dias',[...map.entries()].sort((a,b)=>b[1].n-a[1].n).slice(0,10).map(([id,r])=>line(summary(goods(id)),r.n+' un. · lucro '+money(r.gain))).join('')||blank)+box('Sem vendas registradas em 90 dias',note(cold.length+' produtos · dez maiores saldos em valor de venda')+cold.slice(0,10).map(p=>line(summary(p),b(money(p.price*avail(p)),'info',p.id,'tiny'))).join(''))
  }
  function settings(){
   const r=state().rules||{}

@@ -1,5 +1,5 @@
-import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=store3'
-import {details,languages,numberOf,variantsFor} from './database.mjs?v=store3'
+import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=shop4'
+import {details,languages,numberOf,variantsFor} from './database.mjs?v=shop4'
 
 const glyphs={
  gallery:'M3 4h18v16H3z M3 17l5-5 4 4 4-5 5 6 M15 8a1 1 0 1 0-2 0 1 1 0 1 0 2 0',

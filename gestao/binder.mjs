@@ -1,11 +1,12 @@
-import {samePrint,displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=store3'
-import {createCapture} from './capture.mjs?v=store3'
-import {loadDex,refresh,details,variantsFor,languages,normalize,numberOf,idOf} from './database.mjs?v=store3'
+import {availability} from './availability.mjs?v=shop4'
+import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=shop4'
+import {createCapture} from './capture.mjs?v=shop4'
+import {loadDex,refresh,details,variantsFor,languages,normalize,numberOf,idOf} from './database.mjs?v=shop4'
 import {crop} from './recognition.mjs'
-import {identify} from './vision.mjs?v=store3'
+import {identify} from './vision.mjs?v=shop4'
 
 export function binder(api){
- const {e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state,view,cart,stockTag}=api
+ const {e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state,view,cart}=api
  const $=s=>document.querySelector(s)
  const personal=api.personal
  const read=()=>JSON.parse(localStorage.getItem(personal))||{rev:0,owned:[],decks:[{name:'Meu primeiro deck',cards:{}}],active:0}
@@ -15,12 +16,8 @@ export function binder(api){
  const count=id=>owned(id).reduce((a,x)=>a+x.qty,0)
  const products=id=>state().products.filter(p=>idOf(p)===id&&(admin()||!p.hidden))
  const forSale=api.forSale
- function showStorePrice(el,c,code,finish,cond){
-  const item=finish&&finish!=='A conferir'&&products(c.id).find(p=>
-   forSale(p)&&p.lang===languages[code]&&p.cond===cond&&samePrint(p.finish,finish))
-  el.hidden=!item
-  el.textContent=item?'Na MaximuX · '+money(item.price):''
- }
+ const store=availability({...api,redraw:()=>grid()})
+ const {showStorePrice}=store
  const deck=()=>mine.decks[mine.active]
  const sum=list=>list.reduce((a,x)=>a+x,0)
  const fmt=n=>n.toLocaleString('pt-BR')
@@ -133,7 +130,7 @@ export function binder(api){
    (mode==='missing'&&matched.length>600?'<p>Escolha uma coleção ou refine a busca para conferir preços e faltantes.</p>':mode==='missing'&&matched.length?coverage(matched.map(c=>[c.id,1]))+action('Conferir faltantes','buySet','','primary'):'')+
    '<div class="dexCards">'+matched.slice(0,limit).map(c=>{
     const n=countMap.get(c.id)||0
-    return '<div class="cardActions">'+action('<div class="dexArt">'+thumb(c)+(n&&!admin()?'<strong>×'+n+'</strong>':'')+'</div><span>'+e(title(c))+'</span><small>'+e(c.set.name)+' · '+e(numberOf(c))+'</small>'+(stocked.has(c.id)?'<small class="inStore">Disponível na loja</small>':''),'card',c.id,'dexTile')+action(icon('plus')+(admin()?'Estoque':'Adicionar'),'quick',c.id,'tileAdd')+'</div>'
+    return '<div class="cardActions">'+action('<div class="dexArt">'+thumb(c)+(n&&!admin()?'<strong>×'+n+'</strong>':'')+'</div><span>'+e(title(c))+'</span><small>'+e(c.set.name)+' · '+e(numberOf(c))+'</small>'+(admin()&&stocked.has(c.id)?'<small class="inStore">Disponível na loja</small>':''),'card',c.id,'dexTile')+store.tile(c,lang)+action(icon('plus')+(admin()?'Estoque':'Adicionar'),'quick',c.id,'tileAdd')+'</div>'
    }).join('')+'</div>'+(!matched.length?'<div class="empty">Nenhuma carta com estes filtros.</div>':'')+paging(matched.length)
   activeSet=matched
  }
@@ -312,15 +309,15 @@ export function binder(api){
   const code=choice||(c.names[lang]?lang:c.names[preset.code]?preset.code:codes[0])
   selected=c;rarity=''
   const rows=products(c.id)
-  const offers=admin()?rows:rows.filter(forSale)
+  const offers=rows
   const variants=owned(c.id)
   const image=art(c,code)
   modal(c.names[code]||c.name,'<div class="cardIdentity">'+'<div class="detailArt">'+(image?'<img alt="" src="'+e(image)+'">':'')+'</div>'+'<div><b>'+e(c.set.names[code]||c.set.name)+'</b><p>'+e(c.set.code)+' · '+e(numberOf(c))+'</p><small id="detailCaption" aria-live="polite"></small><small id="rarity">Consultando variantes…</small>'+(!c.images[code]?'<small>Imagem ilustrativa de referência</small>':'')+'</div></div>'+
    (['catalogue','album'].includes(view())?action(icon('plus')+(admin()?'Adicionar ao estoque':'Adicionar à coleção'),'quick',c.id,'primary quickOpen'):'')+
    (!admin()&&variants.length?'<h3>Na minha coleção</h3>'+variants.map(x=>'<div class="line"><span class="grow">'+e([x.lang,x.finish,x.cond].join(' · '))+'</span>'+action('−','reduce',mine.owned.indexOf(x),'tiny')+x.qty+action('+','increase',mine.owned.indexOf(x),'tiny')+action('Oferecer','sell',mine.owned.indexOf(x),'tiny')+'</div>').join(''):'')+
-   (offers.length?'<section class="storeVersions"><h3>'+(admin()?'Versões cadastradas':'Na MaximuX')+'</h3>'+offers.map(p=>'<div class="line"><span class="grow">'+e(priced(p))+'<br>'+(forSale(p)?'<b>'+money(p.price)+'</b> · ':'')+(avail(p)??'—')+(avail(p)===1?' livre':' livres')+(p.flag?'<small> Conferir cadastro</small>':'')+'</span>'+(admin()?b('Entrada','move',p.id,'tiny')+b('Ficha','info',p.id,'tiny'):avail(p)>0?b('Comprar','add',p.id,'tiny'):stockTag(p))+'</div>').join('')+'</section>':'')+
+   (!admin()?store.detail(c,lang):offers.length?'<section class="storeVersions"><h3>Versões cadastradas</h3>'+offers.map(p=>'<div class="line"><span class="grow">'+e(priced(p))+'<br>'+(forSale(p)?'<b>'+money(p.price)+'</b> · ':'')+(avail(p)??'—')+(avail(p)===1?' livre':' livres')+(p.flag?'<small> Conferir cadastro</small>':'')+'</span>'+b('Entrada','move',p.id,'tiny')+b('Ficha','info',p.id,'tiny')+'</div>').join('')+'</section>':'')+
    '<hr><details class="fullCardForm"><summary>Outras opções de cadastro</summary><h3>'+(admin()?'Cadastrar nova versão':'Adicionar à coleção')+'</h3><form id="dexVariant"><label>Idioma<select id="dxLanguage" name="language">'+codes.map(k=>option(k,languages[k]+(!c.names[k]?' · manual':''),code)).join('')+'</select></label><label>Acabamento<select name="finish" id="dxFinish" required><option value="">Consultar…</option></select></label><label class="full" id="customWrap" hidden>Acabamento impresso<input name="custom" maxlength="100"></label>'+select('cond','Conservação',conditions,preset.cond||'NM')+number('qty','Quantidade',1)+(admin()?cash('price','Preço de venda (R$)')+cash('cost','Custo (R$)',null,false)+'<small class="full" id="marginPreview">Preencha preço e custo para calcular a margem bruta.</small>'+fields('location','Localização','','text','','full'):'')+
-   '<small class="full" id="variantSource">Confira a carta física antes de salvar.</small><div id="detailPrice" class="full versionPrice" aria-live="polite" hidden></div>'+action('Incluir no lote','stage','','full')+(!admin()?action('Marcar no master set','goal','','full')+action('Tenho interesse','interest',c.id,'full'):'')+submit(admin()?'Cadastrar e dar entrada':'Adicionar à coleção')+'</form></details><div class="dexExtras">'+
+   '<small class="full" id="variantSource">Confira a carta física antes de salvar.</small><div id="detailPrice" class="full versionPrice" aria-live="polite" hidden></div>'+action('Incluir no lote','stage','','full')+(!admin()?action('Marcar no master set','goal','','full'):'')+submit(admin()?'Cadastrar e dar entrada':'Adicionar à coleção')+'</form></details><div class="dexExtras">'+
    (!admin()?action('Adicionar ao deck','incDeck',c.id):'')+'</div>')
   const finish=$('#dxFinish'),label=$('#variantSource')
   const lookup=corpus(c,code)
@@ -373,6 +370,7 @@ export function binder(api){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));a.download='minhas-cartas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  async function act(k,id){
+  if(['watch','unwatch','alerts'].includes(k))return store.act(k,id)
   if(k==='quick'){mine=read();return quick.review(d.cards.get(id),!!$('#sample canvas'),$('#dxLanguage')?.value||lang)}
   if(k==='correct')return quick.chooseOther()
   if(k==='saved'||k==='continue')return quick.finished(k==='saved')
@@ -392,13 +390,6 @@ export function binder(api){
    storeTray(rows.filter(x=>x.qty>0));draw();return showTray()
   }
   if(k==='bulk')return offerBatch()
-  if(k==='interest'){
-   const f=$('#dexVariant').elements
-   const edition=languages[f.language.value],cond=f.cond.value,finish=f.finish.value==='*'?f.custom.value:f.finish.value
-   interest([{dex:id,name:selected.name+' · '+id,qty:Math.max(1,+f.qty.value)}])
-   const w=$('#dexWish').elements;w.lang.value=edition;w.cond.value=cond;w.finish.value=finish
-   return
-  }
   if(k==='stage'||k==='goal'){
    const f=$('#dexVariant')
    if(!f.reportValidity())return
@@ -538,7 +529,7 @@ export function binder(api){
    else $('#matches').textContent=''
   }
   if(t.id==='dexDeck')update(n=>{n.active=+t.value},draw).catch(error)
-  if(t.id==='dxLanguage')openCard(selected,t.value)
+  if(t.id==='dxLanguage'){openCard(selected,t.value);$('.fullCardForm').open=true}
   if(t.id==='dxFinish'){$('#customWrap').hidden=t.value!=='*';$('#customWrap input').required=t.value==='*'}
  })
  document.addEventListener('error',ev=>{
@@ -553,5 +544,5 @@ export function binder(api){
  },true)
  window.addEventListener('storage',ev=>{if(ev.key===personal&&$('#dex')&&!dlg.open)render()})
  setInterval(()=>{if(document.visibilityState==='visible'&&d)sync(false)},3600000)
- return {panel,act,save,scan,snapshot:()=>({mode,edition,lang,search,limit}),restore:t=>{({mode,edition,lang,search,limit}=t)}}
+ return {panel,act,save,scan,notice:store.notice,refreshShop:store.refresh,snapshot:()=>({mode,edition,lang,search,limit}),restore:t=>{({mode,edition,lang,search,limit}=t)}}
 }

@@ -1,5 +1,5 @@
-import {corpusUrl} from './prints.mjs?v=store3'
-import {idOf} from './database.mjs?v=store3'
+import {corpusUrl,samePrint} from './prints.mjs?v=shop4'
+import {idOf} from './database.mjs?v=shop4'
 export const day=86400000
 export const pre=p=>p.cat.includes('Pré Venda')
 export const digital=p=>p.id===122||p.cat.some(c=>/código/i.test(c))
@@ -94,11 +94,20 @@ export function operate(s,a,{need,text,number,now,id,log,free,product}){
   number(a.lines.length,1,500)
   for(const v of a.lines)receive(v,v.qty,v.cost,v.price)
   break
+ case 'ops-watch':{
+  const watcher=text(a.watcher,60),dex=text(a.dex),name=text(a.name,210)
+  const lang=String(a.lang||''),finish=String(a.finish||''),cond=String(a.cond||'')
+  const list=s.interests??=[]
+  const pos=list.findIndex(v=>v.watcher===watcher&&v.dex===dex&&v.lang===lang&&v.cond===cond&&samePrint(v.finish,finish))
+  if(a.remove){if(pos>=0)list.splice(pos,1)}
+  else if(pos<0)list.unshift({id,watcher,buyer:'Colecionador',time:now,dex,name,lang,finish,cond,qty:1,budget:null})
+  break
+ }
  case 'ops-interest':
   for(const v of a.lines){
    const buyer=text(a.buyer,60),dex=text(v.dex),name=text(v.name,210),qty=number(v.qty)
    const cond=String(a.cond||''),lang=String(a.lang||''),finish=String(a.finish||''),budget=a.budget?number(a.budget):null
-   const list=s.interests??=[],prior=list.find(x=>x.buyer===buyer&&x.dex===dex&&x.cond===cond&&x.lang===lang&&x.finish===finish)
+   const list=s.interests??=[],prior=list.find(x=>!x.watcher&&x.buyer===buyer&&x.dex===dex&&x.cond===cond&&x.lang===lang&&x.finish===finish)
    if(prior)Object.assign(prior,{qty,time:now,budget});else list.unshift({buyer,dex,name,qty,time:now,cond,lang,finish,budget})
   }
   break

@@ -266,3 +266,33 @@ dialog:has(.quickReview) .between:first-child{flex-wrap:nowrap;margin:0}
 
 .versionPrice{font-weight:700;color:var(--accent)}
 dialog:has(.fullCardForm[open]) .storeVersions{display:none}
+
+/* Compra e reposição da versão selecionada */
+.customerOffer,.tileOffer>div,.alertNotice{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.customerOffer{flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0}
+.customerOffer span{font-size:12px;color:var(--mut);font-weight:500;flex:1;min-width:90px}
+.customerOffer strong{display:block;color:var(--ink);font-size:17px;line-height:1.35}
+.customerOffer small{color:var(--mut);font-weight:500;flex:1;min-width:75px}
+.versionPrice.customerOffer{width:100%;padding:6px 0 0;margin-top:4px}
+.watchButton,.purchase,.showOptions,.alertNotice{font-size:13px;min-height:40px}
+.purchase,.watchButton,.showOptions{border-radius:9px;padding:8px 14px;border:1px solid var(--accent);color:var(--accent);background:var(--soft)}
+.watchButton,.showOptions{border-color:var(--line);background:transparent;color:var(--ink)}
+.watchButton.enabled{color:var(--accent)}
+.watchButton svg,.alertNotice svg{flex:none;width:17px;height:17px}
+.tileOffer{margin:0 8px 8px;container-type:inline-size}
+.tileOffer small{display:block;font-size:11px;line-height:1.35;padding:0 0 5px}
+.tileOffer strong{font-size:13px;white-space:nowrap}
+.tileOffer>button{width:100%;white-space:normal;line-height:1.15}
+.tileOffer button{font-size:12px;min-height:37px;padding:6px;gap:5px}
+.tileOffer>div{gap:3px;flex-wrap:wrap}
+@container(max-width:145px){
+ .tileOffer .watchButton svg{display:none}
+ .tileOffer .purchase,.tileOffer strong{font-size:11px}
+}
+#alertNotice:empty{display:none}
+.alertNotice{color:var(--mut);margin:10px 0;width:fit-content;max-width:100%;text-align:left;white-space:normal}
+.alertNotice.ready{color:var(--accent);background:var(--soft);border-color:var(--accent)}
+.alertItem{border-top:1px solid var(--line);padding:14px 0 6px}
+.alertItem small{display:block;margin:5px 0}
+.alertItem .customerOffer{border:0;padding-bottom:0}
+.alertItem .bare{padding-left:0}
