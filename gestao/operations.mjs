@@ -1,4 +1,4 @@
-import {idOf} from './database.mjs'
+import {idOf} from './database.mjs?v=foil1'
 export const day=86400000
 export const pre=p=>p.cat.includes('Pré Venda')
 export const digital=p=>p.id===122||p.cat.some(c=>/código/i.test(c))

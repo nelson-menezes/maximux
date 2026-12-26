@@ -1,4 +1,5 @@
-import {details,languages,numberOf,versionPhoto,variantsFor} from './database.mjs'
+import {preview} from './foil.mjs?v=foil1'
+import {details,languages,numberOf,versionPhoto,variantsFor} from './database.mjs?v=foil1'
 
 const glyphs={
  gallery:'M3 4h18v16H3z M3 17l5-5 4 4 4-5 5 6 M15 8a1 1 0 1 0-2 0 1 1 0 1 0 2 0',
@@ -79,7 +80,7 @@ export function createCapture(api){
   const input=(name,label,options)=>'<label>'+label+'<select name="'+name+'">'+options+'</select></label>'
   modal(headline,'<div class="quickReview">'+(fromScanner?steps(1):'')+
    '<form id="dexQuick"><div class="scanID full">'+
-   '<div class="focusCard" id="referenceArt">'+image(c,defaultLang)+'</div><div class="scanName"><h3>'+e(c.name)+'</h3><p>'+e(c.set.name)+'</p><strong>'+e(numberOf(c))+'</strong>'+
+   '<div class="scanReference"><div class="focusCard" id="referenceArt"></div><span class="finishCaption" id="artTitle" aria-live="polite"></span></div><div class="scanName"><h3>'+e(c.name)+'</h3><p>'+e(c.set.name)+'</p><strong>'+e(numberOf(c))+'</strong>'+
    '<div class="scanCount"><button type="button" aria-label="Diminuir quantidade" data-count="-1">−</button><input aria-label="Quantidade" type="number" name="qty" step="1" min="1" max="9999" inputmode="numeric" value="1" required><button type="button" aria-label="Aumentar quantidade" data-count="1">+</button></div>'+
    '<small id="stockNow"></small></div></div>'+
    (fromScan?'<div class="full scanCorrection">'+action('Não é essa carta?','correct','','bare')+action('Ajustar foto','adjust','','bare')+'</div>':'')+
@@ -119,12 +120,13 @@ export function createCapture(api){
   const info=$('#printNote')
   const photo=fromScan?$('#sample canvas'):null
   if(photo){
+   artbox.parentElement.remove()
    const pair=document.createElement('div')
    pair.className='photoPair full'
    const original=document.createElement('canvas')
    original.width=photo.width;original.height=photo.height
    original.getContext('2d').drawImage(photo,0,0)
-   pair.innerHTML='<figure><figcaption>Sua foto</figcaption></figure><figure><figcaption id="artTitle">Referência</figcaption></figure>'
+   pair.innerHTML='<figure><figcaption>Sua foto</figcaption></figure><figure><figcaption id="artTitle" aria-live="polite">Referência</figcaption></figure>'
    pair.firstElementChild.prepend(original)
    pair.lastElementChild.prepend(artbox)
    form.prepend(pair)
@@ -149,14 +151,15 @@ export function createCapture(api){
    const code=f.language.value,finish=f.finish.value
    const specific=versionPhoto(c,code,finish,data,products(c.id))
    artbox.innerHTML=specific?'<img alt="Foto da versão" src="'+e(specific)+'">':image(c,code)
-   if(photo)$('#artTitle').textContent=specific?'Foto da versão':'Referência'
+   const caption=preview(artbox,c,finish,specific)
+   $('#artTitle').textContent=caption
    if(usePhoto){
     f.photoRef.checked=false
     $('#saveRef').hidden=!finish||finish===pending||!!specific
    }
-   const rule=finish.includes('Master Bola')?'Procure o padrão de Master Bola.':finish.includes('Poké Bola')?'Procure o padrão de Poké Bola.':/^Reverse/.test(finish)?'Confira o brilho ao redor da ilustração.':/^Holo/.test(finish)?'Confira o brilho na ilustração.':/^Normal/.test(finish)?'Confira se há selo ou brilho.':''
+   const rule=finish.includes('Master Bola')?'Procure o padrão de Master Bola.':finish.includes('Poké Bola')?'Procure o padrão de Poké Bola.':/^Reverse/.test(finish)?'Confira o brilho ao redor da ilustração.':/^Holo/.test(finish)?(c.set.total&&Number(c.no)>c.set.total?'Confira o brilho na carta.':'Confira o brilho na ilustração.'):/^Normal/.test(finish)?'Confira se há selo ou brilho.':''
    const src=data?.offline?'TCGdex · cópia local':'TCGdex'
-   info.textContent=finish===pending?'Catálogo sem dados para esta impressão. Salve para conferir depois.':!data?'Consultando impressões…':(specific?'Foto da versão':(src+' · Arte de referência'))+(rule?' · '+rule:'')
+   info.textContent=finish===pending?'Catálogo sem dados para esta impressão. Salve para conferir depois.':!data?'Consultando impressões…':(caption.startsWith('Simulação')?'Brilho ilustrativo':src)+(rule?' · '+rule:'')
    for(const btn of explicit.children)btn.setAttribute('aria-pressed',String(btn.dataset.value===finish))
    if(!finish&&data)info.textContent='Escolha o acabamento da sua carta.'
    if(finish&&finish!==pending&&!specific&&data&&!c.images[code])info.textContent='Imagem ilustrativa de outro idioma ou indisponível.'

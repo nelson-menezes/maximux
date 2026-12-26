@@ -1,7 +1,8 @@
-import {createCapture} from './capture.mjs'
-import {loadDex,refresh,details,variantsFor,versionPhoto,languages,normalize,numberOf,idOf} from './database.mjs'
+import {preview} from './foil.mjs?v=foil1'
+import {createCapture} from './capture.mjs?v=foil1'
+import {loadDex,refresh,details,variantsFor,versionPhoto,languages,normalize,numberOf,idOf} from './database.mjs?v=foil1'
 import {crop} from './recognition.mjs'
-import {identify} from './vision.mjs'
+import {identify} from './vision.mjs?v=foil1'
 
 export function binder(api){
  const {e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state,view,cart,stockTag}=api
@@ -39,7 +40,7 @@ export function binder(api){
   }catch{notice='Atualização indisponível. Usando a última cópia disponível.'}
   if($('#syncNote'))$('#syncNote').textContent=notice
  }
- let attempted=false
+ let attempted=false,initialCard=api.initialCard
  async function receiveDeck(){
   const incoming=sessionStorage.getItem(api.transfer)
   if(!incoming||view()!=='album')return
@@ -70,6 +71,11 @@ export function binder(api){
     mine=read();d=await loadDex();await reconcile();await receiveDeck().catch(error)
     if(stamp!==token||!$('#dex'))return
     draw()
+    if(initialCard&&['camera','scan'].includes(view())){
+     const c=d.cards.get(initialCard)
+     initialCard=null
+     if(c&&!c.set.digital)quick.review(c,false,'pt')
+    }
     if(!attempted){attempted=true;sync(false)}
    }catch(err){if($('#dex'))$('#dex').innerHTML='<p>Falha ao abrir catálogo.</p>'+action('Tentar novamente','reload')}
   })
@@ -294,7 +300,7 @@ export function binder(api){
   const rows=products(c.id)
   const variants=owned(c.id)
   const image=art(c,code)
-  modal(c.names[code]||c.name,'<div class="cardIdentity">'+(image?'<img alt="" src="'+e(image)+'">':'')+'<div><b>'+e(c.set.names[code]||c.set.name)+'</b><p>'+e(c.set.code)+' · '+e(numberOf(c))+'</p><small id="rarity">Consultando variantes…</small>'+(!c.images[code]?'<small>Imagem ilustrativa de referência</small>':'')+'</div></div>'+
+  modal(c.names[code]||c.name,'<div class="cardIdentity">'+'<div class="detailArt">'+(image?'<img alt="" src="'+e(image)+'">':'')+'</div>'+'<div><b>'+e(c.set.names[code]||c.set.name)+'</b><p>'+e(c.set.code)+' · '+e(numberOf(c))+'</p><small id="detailCaption" aria-live="polite"></small><small id="rarity">Consultando variantes…</small>'+(!c.images[code]?'<small>Imagem ilustrativa de referência</small>':'')+'</div></div>'+
    (['catalogue','album'].includes(view())?action(icon('plus')+(admin()?'Adicionar ao estoque':'Adicionar à coleção'),'quick',c.id,'primary quickOpen'):'')+
    (!admin()&&variants.length?'<h3>Na minha coleção</h3>'+variants.map(x=>'<div class="line"><span class="grow">'+e([x.lang,x.finish,x.cond].join(' · '))+'</span>'+action('−','reduce',mine.owned.indexOf(x),'tiny')+x.qty+action('+','increase',mine.owned.indexOf(x),'tiny')+action('Oferecer','sell',mine.owned.indexOf(x),'tiny')+'</div>').join(''):'')+
    (rows.length?'<h3>'+(admin()?'Versões em estoque':'Na MaximuX')+'</h3>'+rows.map(p=>'<div class="line"><span class="grow">'+e(priced(p))+'<br><b>'+money(p.price)+'</b> · '+(avail(p)??'—')+' livres'+(p.flag?'<small> Conferir cadastro</small>':'')+'</span>'+(admin()?b('Entrada','move',p.id,'tiny')+b('Ficha','info',p.id,'tiny'):avail(p)>0?b('Comprar','add',p.id,'tiny'):stockTag(p))+'</div>').join(''):'')+
@@ -321,9 +327,11 @@ export function binder(api){
    if(!list.some(Boolean))return fallback()
    const pricing=()=>{
     const variant=versionPhoto(c,code,finish.value,data,rows)
-    const artwork=$('.cardIdentity img')
-    if(artwork&&image)artwork.src=variant||image
-    label.textContent=(data.offline?'TCGdex · cópia local':'TCGdex')+' · '+(variant?'Foto da versão':'Arte de referência, sem foto específica do acabamento.')
+    const frame=$('.detailArt')
+    frame.innerHTML=variant||image?'<img alt="'+e(c.name)+'" src="'+e(variant||image)+'">':''
+    const caption=preview(frame,c,finish.value,variant)
+    $('#detailCaption').textContent=caption
+    label.textContent=(data.offline?'TCGdex · cópia local':'TCGdex')+' · '+caption
     const item=data.variants_detailed?.[list.indexOf(finish.value)]?.pricing
     const market=$('#market')
     if(!market)return

@@ -7,11 +7,11 @@ if(!shopArea&&customerPages.has(route())){
  location.replace('../loja/'+location.search+location.hash)
  await new Promise(()=>{})
 }
-const workspace=shopArea?null:(await import('./workspace.mjs')).workspace
-import {demoState,personalSeed,threshold,pre,digital} from './operations.mjs'
-import {binder} from './binder.mjs'
-import {idOf} from './database.mjs'
-import {apply,initial,free,reserved,product} from './core.mjs'
+const workspace=shopArea?null:(await import('./workspace.mjs?v=foil1')).workspace
+import {demoState,personalSeed,threshold,pre,digital} from './operations.mjs?v=foil1'
+import {binder} from './binder.mjs?v=foil1'
+import {idOf} from './database.mjs?v=foil1'
+import {apply,initial,free,reserved,product} from './core.mjs?v=foil1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('dialog'),params=new URLSearchParams(location.search)
 const local=location.hostname==='127.0.0.1'&&location.port==='4377',demo=!local&&(params.has('demo')?params.get('demo')==='1':!localStorage.getItem('maximux-piloto-1'))
 const key=demo?'mx-training-1':'maximux-piloto-1',personal=demo?'mx-training-album-1':'mx-binder-v1',transfer=demo?'mx-training-transfer':'mx-transfer'
@@ -61,7 +61,7 @@ async function install(){
  modal('Instalar MaximuX','<img width="64" alt="" src="../img/app-180.png"><p>'+(ios?'Abra o link no Safari. Toque em Compartilhar → Adicionar à Tela de Início → Adicionar.':'Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial, se disponível.')+'</p><p>O piloto precisa de internet e pode abrir com dados separados do navegador.</p>'+b('Copiar link','copy'))
 }
 const persist=()=>localStorage.setItem(bagKey,JSON.stringify(bag))
-const library=binder({stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag,compare})
+const library=binder({initialCard:params.get('carta'),stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag,compare})
 paths.pos=paths.orders;paths.catalogue=paths.report;paths.offers=paths.orders
 Object.assign(paths,{dashboard:paths.report,shipping:paths.stock,purchases:paths.orders,breaks:paths.stock,clients:'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',finance:paths.price,settings:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M10 15v6'})
 const menu={dashboard:'Visão geral',pos:'Balcão',orders:'Pedidos',shipping:'Expedição',stock:'Estoque',scan:'Adicionar carta',catalogue:'Catálogo de cartas',purchases:'Compras e pré-venda',offers:'Recompra',lots:'Leilões',breaks:'Box Break',clients:'Clientes e créditos',price:'Preços',finance:'Financeiro',report:'Indicadores',log:'Movimentações',settings:'Preferências'}

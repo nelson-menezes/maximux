@@ -239,3 +239,12 @@ dialog:has(.quickReview) .between:first-child{flex-wrap:nowrap;margin:0}
 .photoPair figure.enlarged{cursor:zoom-out}
 .photoPair figure.enlarged :is(canvas,.focusCard){height:min(56vh,105vw)}
 .photoPair figure.enlarged figcaption:after{content:" · Toque para reduzir"}
+
+/* Artwork and finish stay together when comparing or enlarging the scan. */
+.cardIdentity .detailArt{flex:0 0 34%;max-width:167px}
+.cardIdentity .detailArt img{width:100%;display:block}
+.focusCard,.detailArt{position:relative}
+[data-foil]:after{position:absolute;inset:0;content:"";background:var(--foil) center/contain no-repeat;pointer-events:none}
+.finishCaption{font-size:11px;line-height:1.35;min-height:2.7em;text-wrap:balance;color:var(--mut);text-align:center;display:block;margin-top:8px}
+.photoPair .finishCaption{display:none}
+.photoPair figcaption{text-align:center;font-size:11px;min-height:2.7em;text-wrap:balance}

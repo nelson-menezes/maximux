@@ -209,5 +209,26 @@
     "variantId": "jr7oetx1mqug9"
    }
   ]
+ },
+ "me05-047": {
+  "variants": {
+   "firstEdition": false,
+   "holo": true,
+   "normal": false,
+   "reverse": true,
+   "wPromo": false
+  },
+  "variants_detailed": [
+   {
+    "type": "Holo",
+    "size": "Padrão",
+    "variantId": "jr7oetx1mqug9"
+   },
+   {
+    "type": "Reverse",
+    "size": "Padrão",
+    "variantId": "cm4kqul3x1bwlz1f"
+   }
+  ]
  }
 }

@@ -108,7 +108,7 @@ export async function details(c,lang){
   return data
  }catch(err){
   if(lang==='pt'){
-   const backup=await (sample??=fetch(new URL('print-sample.json',import.meta.url)).then(r=>r.json()))
+   const backup=await (sample??=fetch(new URL('print-sample.json?v=foil1',import.meta.url)).then(r=>r.json()))
    if(backup[c.raw])return {...backup[c.raw],id:c.raw,offline:true}
   }
   throw err

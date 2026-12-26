@@ -1,5 +1,5 @@
 import {locate,crop} from './recognition.mjs'
-import {normalize,idOf} from './database.mjs'
+import {normalize,idOf} from './database.mjs?v=foil1'
 const resource=file=>new URL('./ocr/'+file,import.meta.url).href
 let worker
 async function ocr(){

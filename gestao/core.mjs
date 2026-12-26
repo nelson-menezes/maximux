@@ -1,4 +1,4 @@
-import {operate,pre,expired} from './operations.mjs'
+import {operate,pre,expired} from './operations.mjs?v=foil1'
 export const initial=products=>({rev:0,products,orders:[],lots:[],log:[]})
 export const product=(s,id)=>s.products.find(p=>p.id===Number(id))
 export function reserved(s,id){
