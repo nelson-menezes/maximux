@@ -71,3 +71,8 @@
 .spread:empty:before{content:attr(data-code);display:grid;place-items:center;position:absolute;inset:0;font-size:25px;font-weight:800;letter-spacing:1.5px;color:#fff;background:repeating-radial-gradient(ellipse at 18% 80%,transparent 0 8px,#fff2 9px, transparent 10px)}
 .spread img{color:transparent}
 #market{font-size:12px;color:var(--mut);margin:10px 0}
+#cropPreview canvas,#sample canvas{display:block;max-height:32vh;max-width:100%;margin:0 auto 10px}
+#cropTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}
+#cropTools input,#lookupCard{width:100%;accent-color:var(--accent);font-size:16px}
+#sample:not(:empty){display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:16px}
+#matches .line,#lookupList .line{justify-content:space-between}

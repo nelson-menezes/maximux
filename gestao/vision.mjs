@@ -1,3 +1,4 @@
+import {locate,crop} from './recognition.mjs'
 import {normalize,idOf} from './database.mjs'
 const resource=file=>new URL('./ocr/'+file,import.meta.url).href
 let worker
@@ -60,7 +61,16 @@ async function readText(i){
 }
 const clean=n=>n.replace(/^0+(?=\d)/,'')
 export async function identify(url,d,products,progress,subset){
- const i=await image(url),v=fingerprint(i),scores=new Map()
+ const i=typeof url==='string'?await image(url):url,v=fingerprint(i),scores=new Map()
+ const matches=await locate(i,subset,progress).catch(()=>[])
+ if(progress(null)===false)return []
+ const best=matches[0],gap=best?best.score-(matches[1]?.score||0):0
+ if(best?.score>=.73&&gap>.075&&d.cards.has(best.id)){
+  return matches.filter(x=>d.cards.has(x.id)&&x.score>=best.score-.11).map(x=>({c:d.cards.get(x.id),score:100*x.score,visual:true}))
+ }
+ for(const entry of matches)if(entry.score>.66&&d.cards.has(entry.id)){
+  scores.set(entry.id,{c:d.cards.get(entry.id),score:Math.min(53,30+(entry.score-.66)*140),visual:true})
+ }
  const distance=async src=>{
   try{
    const other=fingerprint(await image(src))
@@ -71,7 +81,7 @@ export async function identify(url,d,products,progress,subset){
  const loaded=new Map()
  for(let j=0;j<candidates.length;j+=8){
   await Promise.all(candidates.slice(j,j+8).map(async p=>{
-   const diff=await distance(p.image),id=idOf(p)
+   const diff=await Promise.race([distance(p.image),new Promise(r=>setTimeout(()=>r(2),2500))]),id=idOf(p)
    if(diff<(loaded.get(id)??2))loaded.set(id,diff)
   }))
  }
@@ -80,7 +90,13 @@ export async function identify(url,d,products,progress,subset){
  if(order()[0]?.diff<.1)return order().filter(x=>x.diff<.5)
  progress('Lendo o nome e a numeração…')
  let name='',bottom=''
- try{[name,bottom]=await readText(i)}catch{progress('Leitura de texto indisponível. Comparando artes…')}
+ try{
+  ;[name,bottom]=await readText(i)
+  if(best?.frame&&best.score>.65&&gap>.04&&progress(null)!==false){
+   const extra=await readText(crop(i,best.frame))
+   name+=' '+extra[0];bottom+=' '+extra[1]
+  }
+ }catch{progress('Leitura de texto indisponível. Comparando artes…')}
  name=name.split('\n').filter(line=>!(/evolv|from |put |evolui/.test(line))).join(' ')
  const pairs=[...bottom.matchAll(/([a-z]{0,5}\d{1,4})\s*[/|]\s*[a-z]{0,4}(\d{1,4})/g)]
  const tokens=new Set(bottom.match(/[a-z]{0,5}\d{1,4}/g)?.map(clean))

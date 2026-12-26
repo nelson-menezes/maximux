@@ -177,5 +177,5 @@ function openInBinder(){
  const deck=report.decks.find(x=>x.id===selected.id&&x.event===selected.event)
  if(!deck)return toast('Lista indisponível. Atualize o meta.')
  sessionStorage.setItem('mx-training-transfer',JSON.stringify({name:deck.name,list:deck.list}))
- location.href=(key==='mx-demo-versao-dois'?'../gestao/?tema=2&demo=1':'gestao/?tema=1&demo=1')+'#album'
+ location.href=(key==='mx-demo-versao-dois'?'../loja/?tema=2&demo=1':'loja/?tema=1&demo=1')+'#album'
 }

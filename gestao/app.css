@@ -100,3 +100,13 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--accent)}
  .box .line .product b{font-size:13px}
 }
 .banner .focus{font-size:14px;margin:8px 0 15px;color:white}.banner .copy button{white-space:normal}.shop .tools input[type=search]{scroll-margin-top:10px}.line select[data-swap]{font-size:12px;width:100%}
+.shopNotice{display:flex;align-items:center;width:fit-content;margin:4px 0}
+.shopNotice:after{display:none}
+.previewLink{display:inline-flex;gap:7px;align-items:center;text-decoration:none;padding:9px;font-weight:600}
+.counter{padding:0 18px 18px}
+@media(max-width:650px){
+ .shop .shopNotice{width:100%}
+ .shop nav button{font-size:13px;padding-inline:4px}
+ .counter .grow{flex-basis:100%}
+ .counter .line{justify-content:space-between}
+}

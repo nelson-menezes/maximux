@@ -43,7 +43,7 @@ export function workspace(api){
    [s.products.filter(low).length,'Estoque baixo','stock','Repor'],
    [s.products.filter(x=>x.flag||x.q==null).length,'Cadastros para conferir','audit','Saldo ou ficha']
   ]
-  return heading('Visão geral',b('Escanear lote','go','scan')+b('+ Nova venda','go','shop','primary'),'Últimos 30 dias · '+orders.length+' pedidos pagos')+
+  return heading('Visão geral',b('Escanear lote','go','scan')+b('+ Nova venda','go','pos','primary'),'Últimos 30 dias · '+orders.length+' pedidos pagos')+
    metrics([['Vendas',money(gross),'Inclui crédito da loja'],['Lucro bruto¹',money(gain),gross?'Margem de '+(gain/gross*100).toFixed(1).replace('.',',')+'%':'Sem vendas'],['Despesas',money(expense(since)),'Operacionais'],['A receber',money(value(open)),open.length+' reservas']])+
    '<div class="duo">'+box('Histórico de vendas','<p>Períodos de 30 dias até a data indicada</p>'+chart+'<div class="legend"><span>Vendas</span><span>Lucro bruto positivo</span></div><hr>'+line('Resultado estimado¹','<b>'+money(gain-expense(since))+'</b>')+b('Ver financeiro','go','finance','bare'))+
    box('Para resolver',tasks.map(([n,t,v,h])=>b('<strong>'+n+'</strong><span class="grow">'+t+'</span><small>'+h+' ›</small>',v==='stock'||v==='audit'?'review':'go',v==='stock'?t:v==='audit'?'A conferir':v,'task')).join(''))+'</div>'+
@@ -51,7 +51,7 @@ export function workspace(api){
  }
  function orders(){
   const statuses=['Pendentes','Pagos','Cancelados','Todos'],list=state().orders.filter(o=>[!o.status,o.status==='Pago',o.status==='Cancelado',true][statuses.indexOf(tab)])
-  return heading('Pedidos',b('Expedição','go','shipping')+b('Nova venda','go','shop','primary'),'Uma reserva vence no prazo configurado. Libere manualmente as vencidas.')+wrap(statuses.map(t=>button(t,'tab',t,tab===t?'primary tiny':'tiny')).join(''))+'<br>'+(list.map(o=>box('#'+o.id+' · '+o.buyer,tag(o.status||(expired(o)?'Prazo vencido':'Reservado'),o.status?'':'warning')+'<p>'+dt(o.time)+' · '+e(o.channel)+' · '+e(o.payment||'A combinar')+(!o.status&&o.expires?'<br>Vencimento em '+dt(o.expires):'')+'</p>'+lines(o)+line('<b>Total '+money(total(o))+'</b>',o.credit?'Crédito usado '+money(o.credit):'')+(!o.status?wrap(b(expired(o)?'Liberar reserva':'Cancelar','cancelOrder',o.id)+(!expired(o)?button('Confirmar pagamento','pay',o.id,'primary'):'')):note(o.stage||'')))).join('')||blank)
+  return heading('Pedidos',b('Expedição','go','shipping')+b('Nova venda','go','pos','primary'),'Uma reserva vence no prazo configurado. Libere manualmente as vencidas.')+wrap(statuses.map(t=>button(t,'tab',t,tab===t?'primary tiny':'tiny')).join(''))+'<br>'+(list.map(o=>box('#'+o.id+' · '+o.buyer,tag(o.status||(expired(o)?'Prazo vencido':'Reservado'),o.status?'':'warning')+'<p>'+dt(o.time)+' · '+e(o.channel)+' · '+e(o.payment||'A combinar')+(!o.status&&o.expires?'<br>Vencimento em '+dt(o.expires):'')+'</p>'+lines(o)+line('<b>Total '+money(total(o))+'</b>',o.credit?'Crédito usado '+money(o.credit):'')+(!o.status?wrap(b(expired(o)?'Liberar reserva':'Cancelar','cancelOrder',o.id)+(!expired(o)?button('Confirmar pagamento','pay',o.id,'primary'):'')):note(o.stage||'')))).join('')||blank)
  }
  function lines(o){return o.lines.map(l=>line(summary(goods(l.pid))+(l.box?note(l.cards):'')+(l.wait?note('Aguardando '+l.wait+' un.'):'') ,l.qty+' un.<br>'+money(l.amount))).join('')}
  function shipping(){
@@ -99,9 +99,6 @@ export function workspace(api){
   const r=state().rules||{}
   return heading('Preferências')+box('Regras da loja',form('rules',number('low','Mínimo geral',r.low??2,0)+number('card','Mínimo de avulsas',r.card??0,0)+number('hours','Reserva em horas',r.hours??24)+number('pix','Desconto Pix (%)',r.pix??5,0)+select('category','Mínimo específico',['',...new Set(state().products.map(p=>p.cat[0]))])+number('minimum','Mínimo da categoria',2,0)+ '<div class="full">'+Object.entries(r.categories||{}).map(([k,v])=>line(e(k),v+' un.')).join('')+'</div>','Salvar regras')+note('Valem para novas reservas. O mínimo da ficha individual tem prioridade.'))+box('Ambiente local',demoLink()+note('Troque o visual no topo. A demonstração é compartilhada pelos três visuais neste navegador.'))
  }
- function meta(){
-  return heading('Meta & decks','','18 listas de 60 cartas · recorte do Limitless de 23/12/2026')+'<div class="cards">'+examples.decks.map((d,i)=>box(d.name,note(d.place+'º lugar · '+sum(Object.entries(d.cards).map(([id,n])=>Math.min(n,sum(state().products.filter(p=>idOf(p)===id&&!p.hidden).map(avail)))))+' de 60 disponíveis na edição exata')+wrap(button('Ver no álbum','deck',i,'primary')+'<a href="https://play.limitlesstcg.com/tournament/'+e(d.event)+'/standings" target="_blank" rel="noopener">Torneio ↗</a>'))).join('')+'</div>'
- }
  async function act(k,arg){
   const s=state(),id=Number(arg),[bid,i]=arg.split('-').map(Number)
   switch(k){
@@ -115,7 +112,6 @@ export function workspace(api){
    }
    case 'reset':if(confirm('Restaurar o exemplo nas três versões? Só os testes da demonstração neste navegador serão apagados.'))api.reset();return
    case 'switch':location.href='?tema='+api.theme()+'&demo='+(demo?'0':'1')+'#dashboard';return
-   case 'deck':sessionStorage.setItem(api.transfer,JSON.stringify(examples.decks[id]));go('album');return
    case 'tab':tab=arg;render();return
    case 'pay':{
     const o=s.orders.find(x=>x.id===id)
@@ -165,5 +161,5 @@ export function workspace(api){
    const el=document.querySelector('#remain');el.textContent='A pagar '+money(Number(el.dataset.total)-Math.round(ev.target.value*100))
   }
  })
- return {dashboard,orders,inventory,purchases,shipping,breaks,clients,finance,insights,settings,meta,act,save,buyerInput,demoLink}
+ return {dashboard,orders,inventory,purchases,shipping,breaks,clients,finance,insights,settings,act,save,buyerInput,demoLink}
 }

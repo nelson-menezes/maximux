@@ -1,4 +1,5 @@
 import {loadDex,refresh,details,languages,normalize,numberOf,idOf} from './database.mjs'
+import {crop} from './recognition.mjs'
 import {identify} from './vision.mjs'
 
 export function binder(api){
@@ -7,7 +8,7 @@ export function binder(api){
  const personal=api.personal
  const read=()=>JSON.parse(localStorage.getItem(personal))||{rev:0,owned:[],decks:[{name:'Meu primeiro deck',cards:{}}],active:0}
  let mine=read(),d,mode='sets',edition='',lang='',search='',limit=30,scope='',selected,activeSet='',token=0,scanToken=0,rarity='',notice=''
- const admin=()=>!['album','shop','auction','camera'].includes(view())
+ const admin=()=>!api.shopArea
  const owned=id=>mine.owned.filter(x=>x.id===id)
  const count=id=>owned(id).reduce((a,x)=>a+x.qty,0)
  const products=id=>state().products.filter(p=>idOf(p)===id&&(admin()||!p.hidden))
@@ -61,6 +62,7 @@ export function binder(api){
   },()=>{mode='deck';toast('Lista competitiva conferida com sua coleção.')})
  }
  function panel(){
+  photoSource=currentSource=null
   const stamp=++token
   Promise.resolve().then(async()=>{
    try{
@@ -224,20 +226,48 @@ export function binder(api){
   })
  }
  function scanView(){
-  return '<div class="duo"><div class="box"><h2>Captura em série</h2><p>Enquadre a carta inteira, na vertical e sem reflexos. Escolha a coleção e use “Incluir no lote” em cada ficha. Idioma, estado e acabamento são sugeridos na próxima leitura.</p>'+sets('scanSet',scope)+'<div class="capture"><label class="primary">'+icon('scan')+' Usar câmera<input id="takePhoto" type="file" accept="image/*" capture="environment"></label><label>Escolher foto<input id="scanFile" type="file" accept="image/*"></label></div><div id="sample"></div>'+b('Testar com Mega Gengar','demo')+'<p>Leitura de texto latino e comparação de artes. A foto fica no dispositivo. Selecionar uma coleção pode baixar as artes da edição. Confirme a edição, o acabamento e a conservação.</p></div><div class="box"><h2>Possíveis correspondências</h2><div id="matches" aria-live="polite"><div class="empty">Aguardando imagem</div></div><hr>'+action('Buscar pelo nome ou número','manual')+'</div></div>'
+  return '<div class="duo"><div class="box"><h2>Captura em série</h2><p>Enquadre a carta inteira, na vertical e sem reflexos. Se souber a coleção, selecione-a para refinar a busca. Use “Incluir no lote” em cada ficha. Idioma, estado e acabamento são sugeridos na próxima leitura.</p>'+sets('scanSet',scope)+'<div class="capture"><label class="primary">'+icon('scan')+' Usar câmera<input id="takePhoto" type="file" accept="image/*" capture="environment"></label><label>Escolher foto<input id="scanFile" type="file" accept="image/*"></label></div><div id="sample"></div>'+b('Testar com Mega Gengar','demo')+'<p>A comparação visual cobre parte do catálogo. Para as demais cartas, o scanner usa o texto ou as artes da coleção escolhida. A foto fica no dispositivo. Selecionar uma coleção pode baixar as artes da edição. Confirme a edição, o acabamento e a conservação.</p></div><div class="box"><h2>Possíveis correspondências</h2><div id="matches" aria-live="polite"><div class="empty">Aguardando imagem</div></div><hr><input type="search" id="lookupCard" placeholder="Nome ou número da carta" aria-label="Nome ou número da carta"><div id="lookupList"></div>'+action('Abrir catálogo','manual','','bare')+'</div></div>'
  }
+ let photoSource,currentSource
+ function adjustPhoto(){
+  const i=photoSource
+  if(!i)return
+  const slider=(label,key,min,max,value)=>'<label>'+label+'<input type="range" min="'+min+'" max="'+max+'" value="'+value+'" id="'+key+'"></label>'
+  modal('Ajustar enquadramento','<p>Centralize a carta e deixe as quatro bordas visíveis.</p><div id="cropPreview"></div><div id="cropTools">'+slider('Zoom','zoom',100,400,145)+slider('Inclinação','angle',-30,30,0)+slider('Horizontal','horizontal',0,100,50)+slider('Vertical','vertical',0,100,50)+'</div>'+action('Ler recorte','rescan','','primary'))
+  function preview(){
+   const h=Math.min(i.width/.72,i.height)*100/Number($('#zoom').value)
+   const frame={w:h*.72,h,x:i.width*$('#horizontal').value/100,y:i.height*$('#vertical').value/100,angle:Number($('#angle').value)}
+   $('#cropPreview').replaceChildren(crop(i,frame))
+  }
+  $('#cropTools').oninput=preview;preview()
+ }
+ const suggestions=items=>items.map(c=>'<div class="line">'+mini(c)+action('Conferir','card',c.id,'tiny')+'</div>').join('')
  async function scan(url){
   const m=$('#matches'),seq=++scanToken
   if(!m)return
   const progress=t=>{if(!m.isConnected||seq!==scanToken)return false;if(t)m.textContent=t;return true}
-  $('#sample').innerHTML='<img alt="Carta fotografada" src="'+e(url)+'">'
-  progress('Comparando as imagens…')
+  progress('Localizando a carta na foto…')
   try{
-   const result=await identify(url,d,state().products,progress,scope)
-   if(!m.isConnected||seq!==scanToken)return
-   m.innerHTML='<p>'+(!result.length?'Sem identificação segura. Escolha a coleção ou faça uma busca manual.':result[0].score<55?'Baixa semelhança. Confira com atenção.':'Selecione a carta correspondente.')+'</p>'+result.map(({c})=>'<div class="line">'+mini(c)+action('Conferir','card',c.id,'tiny')+'</div>').join('')
+   let i=url
+   if(typeof url==='string'){
+    i=new Image();i.src=url;await i.decode()
+    if(!progress(null))return
+    photoSource=i
+   }
+   const sample=$('#sample')
+   currentSource=i
+   const preview=document.createElement('canvas')
+   const ratio=Math.min(1,520/Math.max(i.width,i.height))
+   preview.width=Math.round(i.width*ratio);preview.height=Math.round(i.height*ratio)
+   preview.getContext('2d').drawImage(i,0,0,preview.width,preview.height)
+   sample.replaceChildren(preview)
+   sample.insertAdjacentHTML('beforeend',action('Ajustar enquadramento','adjust','','tiny'))
+   const result=await identify(i,d,state().products,progress,scope)
+   if(!progress(null))return
+   const msg=!result.length?'Tente ajustar o enquadramento ou buscar pelo nome ou número abaixo.':result[0].score<55?'Baixa semelhança. Confira com atenção.':result[0].visual?'Sugestão pela ilustração. Confira a coleção e o número.':'Selecione a carta correspondente.'
+   m.innerHTML='<p>'+msg+'</p>'+suggestions(result.map(x=>x.c))
    m.scrollIntoView({block:'nearest'})
-  }catch{progress('Imagem ilegível. Tente com JPG ou PNG.')}
+  }catch{progress('Não foi possível ler a imagem. Tente uma foto em JPG ou PNG ou use a busca abaixo.')}
  }
  const conditions=['NM','SP','SP-','MP+','MP','HP','DMG']
  function openCard(c,choice){
@@ -303,6 +333,11 @@ export function binder(api){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));a.download='minhas-cartas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  async function act(k,id){
+  if(k==='adjust')return adjustPhoto()
+  if(k==='rescan'){
+   const img=$('#cropPreview canvas')
+   dlg.close();return scan(img)
+  }
   if(k==='openSet'){edition=id;mode='all';search=lang='';go('album');return}
   if(k==='wantProduct'){
    const p=state().products.find(x=>x.id===+id)
@@ -445,13 +480,19 @@ export function binder(api){
    const f=ev.target.form.elements,price=Number(f.price.value),cost=Number(f.cost.value)
    $('#marginPreview').textContent=price>0&&f.cost.value!==''?'Margem bruta '+((price-cost)/price*100).toFixed(1).replace('.',',')+'% · '+money(Math.round(100*(price-cost)))+' por unidade antes das taxas.':'Preencha preço e custo para calcular a margem bruta.'
   }
+  if(ev.target.id==='lookupCard'){
+   const q=normalize(ev.target.value.trim())
+   const matches=q?(scope?d.sets.get(scope).cards:d.all).filter(c=>q.split(/\s+/).every(w=>c.search.includes(w))).slice(0,10):[]
+   $('#lookupList').innerHTML=suggestions(matches)||(!q?'':'<p>Nenhuma carta com esses dados.</p>')
+  }
   if(ev.target.id==='dexQuery'){search=ev.target.value;limit=30;grid()}})
  document.addEventListener('change',ev=>{
   const t=ev.target
   if(t.id==='dexSet'||t.id==='dexLang'){if(t.id==='dexSet')edition=t.value;else lang=t.value;limit=30;mode==='goals'?draw():grid()}
   if(t.id==='scanSet'){
-   scope=t.value;scanToken++
-   $('#matches').textContent='Escolha uma foto para consultar esta seleção.'
+   scope=t.value;scanToken++;$('#lookupCard').value='';$('#lookupList').replaceChildren()
+   if(currentSource)scan(currentSource)
+   else $('#matches').textContent='Escolha uma foto para consultar esta seleção.'
   }
   if(t.id==='dexDeck')update(n=>{n.active=+t.value},draw).catch(error)
   if(t.id==='dxLanguage')openCard(selected,t.value)
