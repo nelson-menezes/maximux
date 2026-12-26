@@ -7,22 +7,19 @@ if(!shopArea&&customerPages.has(route())){
  location.replace('../loja/'+location.search+location.hash)
  await new Promise(()=>{})
 }
-const workspace=shopArea?null:(await import('./workspace.mjs?v=real2')).workspace
-import {demoState,personalSeed,threshold,pre,digital} from './operations.mjs?v=real2'
-import {priceSearch,marketScope,importQuotes,clearPrices} from './market.mjs?v=real2'
-import {binder} from './binder.mjs?v=real2'
-import {idOf} from './database.mjs?v=real2'
-import {apply,initial,free,reserved,product} from './core.mjs?v=real2'
+const workspace=shopArea?null:(await import('./workspace.mjs?v=store3')).workspace
+import {demoState,personalSeed,threshold,pre,digital} from './operations.mjs?v=store3'
+import {binder} from './binder.mjs?v=store3'
+import {idOf} from './database.mjs?v=store3'
+import {apply,initial,free,reserved,product,listed} from './core.mjs?v=store3'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('dialog'),params=new URLSearchParams(location.search)
 const local=location.hostname==='127.0.0.1'&&location.port==='4377',demo=!local&&(params.has('demo')?params.get('demo')==='1':!localStorage.getItem('maximux-piloto-1'))
 const key=demo?'mx-training-1':'maximux-piloto-1',personal=demo?'mx-training-album-1':'mx-binder-v1',transfer=demo?'mx-training-transfer':'mx-transfer'
-marketScope(key)
 const bagKey=key+(shopArea?'-bag':'-counter')
 const examples=await (await fetch('examples.json')).json()
 const seed=await (await fetch('catalog.json')).json()
 function reset(){
  if(!demo)return
- clearPrices()
  localStorage.setItem(key,JSON.stringify(demoState(seed,examples)))
  localStorage.setItem(personal,JSON.stringify(personalSeed(examples)))
  for(const suffix of ['-bag','-counter','-customer','-store'])localStorage.removeItem(key+suffix)
@@ -32,7 +29,7 @@ function reset(){
 if(demo&&!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(demoState(seed,examples)))
 if(demo&&!localStorage.getItem(personal))localStorage.setItem(personal,JSON.stringify(personalSeed(examples)))
 const read=()=>local?fetch('/state',{cache:'no-store'}).then(r=>r.json()):JSON.parse(localStorage.getItem(key))||initial(seed)
-let s=await read(),theme=params.get('tema')||localStorage.getItem('mx-theme')||'3',view=route(),query='',cat='',filter='',page=0,bag=JSON.parse(localStorage.getItem(bagKey)||"{}"),photo='',clock,quotes=[],selected,viewBefore='shop'
+let s=await read(),theme=params.get('tema')||localStorage.getItem('mx-theme')||'3',view=route(),query='',cat='',filter='',page=0,bag=JSON.parse(localStorage.getItem(bagKey)||"{}"),photo='',clock,viewBefore='shop'
 if(!['1','2','3'].includes(theme))theme='3'
 localStorage.setItem('mx-theme',theme)
 const money=v=>v==null?'—':(v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),dt=v=>new Date(v).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),val=v=>v==null?'':(v/100).toFixed(2),cents=n=>Math.round(100*Number(n)),sum=a=>a.reduce((x,y)=>x+y,0)
@@ -41,7 +38,9 @@ const paths={stock:'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10M8 5l9 5',ord
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
 const b=(name,act,arg='',cl='')=>'<button type="button" class="'+cl+'" data-act="'+act+'" data-id="'+e(arg)+'">'+name+'</button>',pic=p=>'<img loading="lazy" alt="" src="'+e(p.image||'marca.png')+'">',tag=(v,c='')=>'<span class="status '+c+'">'+e(v)+'</span>',empty=t=>'<div class="empty">'+e(t)+'</div>'
 const goods=id=>product(s,id),avail=p=>free(s,p),held=p=>reserved(s,p.id),cats=()=>[...new Set(s.products.flatMap(p=>p.cat))].sort(),summary=p=>'<div class="product">'+pic(p)+'<div><b>'+e(p.name)+'</b><small>'+e([p.sku,p.lang,p.finish||(idOf(p)?'Acabamento a conferir':''),p.cond,p.location].filter(Boolean).join(' · '))+'</small></div></div>'
-const stockTag=p=>!p.hidden&&pre(p)&&avail(p)>0?tag('Pré-venda','warning'):p.hidden?tag('Oculto','neutral'):p.q==null?tag(p.stock==='Encomenda'?'Encomenda':'Conferir','warning'):avail(p)===0?tag(held(p)?'Reservado':'Esgotado','neutral'):avail(p)<=threshold(s,p)?tag('Estoque baixo','warning'):tag('Disponível')
+const forSale=p=>listed(s,p)
+const salePrice=p=>forSale(p)?money(p.price):'—'
+const stockTag=p=>!p.hidden&&avail(p)>0&&!(p.price>0)?tag('Indisponível','neutral'):!p.hidden&&pre(p)&&avail(p)>0?tag('Pré-venda','warning'):p.hidden?tag('Oculto','neutral'):p.q==null?tag(p.stock==='Encomenda'?'Encomenda':'Conferir','warning'):avail(p)===0?tag(held(p)?'Reservado':'Esgotado','neutral'):avail(p)<=threshold(s,p)?tag('Estoque baixo','warning'):tag('Disponível')
 const fields=(n,l,v='',type='text',extra='',wide='')=>'<label class="'+wide+'">'+l+'<input name="'+n+'" type="'+type+'" value="'+e(v)+'" '+extra+'></label>',opts=(ls,v)=>ls.map(k=>'<option '+(v===k?'selected':'')+'>'+e(k)+'</option>').join(''),select=(n,l,a,v='',c='')=>'<label class="'+c+'">'+l+'<select name="'+n+'">'+opts(a,v)+'</select></label>',submit=t=>'<button class="full primary">'+t+'</button>',cash=(k,l,v,required=true)=>fields(k,l,val(v),'number','min="'+(required?'0.01':'0')+'" step=".01" '+(required?'required':'')),number=(k,l,v,min=1)=>fields(k,l,v,'number','step="1" required min="'+min+'"')
 function modal(title,body){dlg.innerHTML='<div class="between"><h2>'+e(title)+'</h2>'+b(icon('close'),'close','','bare')+'</div>'+body+'<div id="error" role="alert"></div>';if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 function toast(t){clearTimeout(clock);$('#toast').hidden=false;$('#toast').textContent=t;clock=setTimeout(()=>$('#toast').hidden=true,3100)}
@@ -64,7 +63,7 @@ async function install(){
  modal('Instalar MaximuX','<img width="64" alt="" src="../img/app-180.png"><p>'+(ios?'Abra o link no Safari. Toque em Compartilhar → Adicionar à Tela de Início → Adicionar.':'Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial, se disponível.')+'</p><p>O piloto precisa de internet e pode abrir com dados separados do navegador.</p>'+b('Copiar link','copy'))
 }
 const persist=()=>localStorage.setItem(bagKey,JSON.stringify(bag))
-const library=binder({local,initialCard:params.get('carta'),stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag,compare})
+const library=binder({forSale,initialCard:params.get('carta'),stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag})
 paths.pos=paths.orders;paths.catalogue=paths.report;paths.offers=paths.orders
 Object.assign(paths,{dashboard:paths.report,shipping:paths.stock,purchases:paths.orders,breaks:paths.stock,clients:'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',finance:paths.price,settings:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M10 15v6'})
 const menu={dashboard:'Visão geral',pos:'Balcão',orders:'Pedidos',shipping:'Expedição',stock:'Estoque',scan:'Adicionar carta',catalogue:'Catálogo de cartas',purchases:'Compras e pré-venda',offers:'Recompra',lots:'Leilões',breaks:'Box Break',clients:'Clientes e créditos',price:'Preços',finance:'Financeiro',report:'Indicadores',log:'Movimentações',settings:'Preferências'}
@@ -94,29 +93,36 @@ function render(){
  tick()
 }
 const metrics=rows=>'<div class="metrics">'+rows.map(([a,t,m])=>'<div><span class="muted">'+a+'</span><b>'+t+'</b><small>'+m+'</small></div>').join('')+'</div>'
-const tools=()=>'<div class="tools"><input type="search" id="query" placeholder="Nome, SKU, edição ou número" value="'+e(query)+'"><select id="cat" aria-label="Categoria"><option value="">Categorias</option>'+opts(cats(),cat)+'</select><select id="filter" aria-label="Situação"><option value="">Todos os saldos</option>'+opts(view==='pos'?['Disponíveis','Físico livre','Códigos digitais','Cotas de pré-venda']:view==='shop'?['Disponíveis','Sem saldo']:['Disponíveis','Físico livre','Códigos digitais','Cotas de pré-venda','Encomendas','A conferir','Baixo estoque','Sem saldo','Saldo desconhecido','Reservados','Revisar cadastro','Com referência','Ocultos'],filter)+'</select></div>'
+const tools=()=>'<div class="tools"><input type="search" id="query" placeholder="Nome, SKU, edição ou número" value="'+e(query)+'"><select id="cat" aria-label="Categoria"><option value="">Categorias</option>'+opts(cats(),cat)+'</select><select id="filter" aria-label="Situação"><option value="">Todos os saldos</option>'+opts(view==='pos'?['Disponíveis','Físico livre','Códigos digitais','Cotas de pré-venda']:view==='price'?['Reservados','Baixo estoque']:view==='shop'?['Disponíveis','Sem saldo']:['Disponíveis','Físico livre','Códigos digitais','Cotas de pré-venda','Encomendas','A conferir','Baixo estoque','Sem saldo','Saldo desconhecido','Reservados','Revisar cadastro','Ocultos'],filter)+'</select></div>'
 function inventory(){
  let a=s.products
  return heading('Estoque',b(icon('scan')+' Adicionar carta','go','scan')+b(icon('plus')+' Novo produto','edit',0,'primary'),'Catálogo da MaximuX · '+a.length+' produtos')+ops.inventory()+'<div class="panel">'+tools()+'<div id="rows" class="'+(view==="stock"?"stockTable":"priceTable")+'"></div></div>'+b(icon('down')+' Exportar seleção','csv')+'<p>Os saldos iniciais vêm da vitrine pública. Encomendas sem contagem ficam fora do disponível. Alterações não afetam a loja real.</p>'
 }
-function filtered(){return s.products.filter(p=>(!cat||p.cat.includes(cat))&&norm([p.name,p.sku,p.edition,p.number,p.lang,p.finish,p.cond,p.location,...p.cat].join(' ')).includes(norm(query))&&(!filter||({'Físico livre':!digital(p)&&!pre(p)&&avail(p)>0,'Códigos digitais':digital(p),'Cotas de pré-venda':pre(p),'Encomendas':p.stock==='Encomenda','A conferir':p.flag||p.q==null,'Disponíveis':avail(p)>0,'Baixo estoque':avail(p)>0&&avail(p)<=threshold(s,p),'Sem saldo':avail(p)===0,'Saldo desconhecido':p.q==null,'Reservados':held(p)>0,'Revisar cadastro':p.flag,'Com referência':p.quote,'Ocultos':p.hidden})[filter]))}
+function filtered(){
+ const terms=norm(query).trim().split(/\s+/)
+ const matches=p=>{
+  const index=norm([p.name,p.sku,p.edition,p.number,p.lang,p.finish,p.cond,p.location,...p.cat].join(' '))
+  return terms.every(word=>index.includes(word))
+ }
+ return s.products.filter(p=>(view!=='price'||forSale(p))&&(!cat||p.cat.includes(cat))&&matches(p)&&(!filter||({'Físico livre':!digital(p)&&!pre(p)&&avail(p)>0,'Códigos digitais':digital(p),'Cotas de pré-venda':pre(p),'Encomendas':p.stock==='Encomenda','A conferir':p.flag||p.q==null,'Disponíveis':avail(p)>0,'Baixo estoque':avail(p)>0&&avail(p)<=threshold(s,p),'Sem saldo':avail(p)===0,'Saldo desconhecido':p.q==null,'Reservados':held(p)>0,'Revisar cadastro':p.flag,'Ocultos':p.hidden})[filter]))}
 const table=(labels,rows)=>'<div class="table"><table><thead><tr>'+labels.map(l=>'<th>'+l+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
 function counter(){
  return heading('Venda de balcão',b('Ver pedidos','go','orders')+b('Revisar venda · '+sum(Object.values(bag)),'cart','','primary'),'Adicione produtos ao pedido ou gere um orçamento.')+'<div class="panel">'+tools()+'<div id="rows"></div></div>'
 }
 function results(){
  if(view==='pos'){
-  const list=filtered().filter(p=>!p.hidden&&avail(p)>0)
+  const list=filtered().filter(forSale)
   $('#rows').innerHTML='<div class="counter">'+(list.slice(0,16*(page+1)).map(p=>'<div class="line"><div class="grow">'+summary(p)+'</div><strong>'+money(p.price)+'</strong>'+b(bag[p.id]?'Adicionar · '+bag[p.id]:'Adicionar','add',p.id,'tiny')+'</div>').join('')||empty('Nenhum produto disponível.'))+(list.length>16*(page+1)?b('Mostrar mais','page',page+1):'')+'</div>'
   return
  }
  let a=filtered(),pr=view==='price',n=15
+ const priceColumns=['Produto','Livre','Preço da loja','Situação','Ações']
  if(page*n>=a.length)page=0
- $('#rows').innerHTML=(a.length?table(pr?['Produto','Loja','Referência','Diferença','Consulta']:['Produto','Livre','Preço','Reserva','Saldo','Situação','Ações'],a.slice(page*n,page*n+n).map(p=>'<tr data-act="'+(pr?'quote':'info')+'" data-id="'+p.id+'"><td>'+summary(p)+'</td>'+(pr?'<td>'+money(p.price)+'</td><td>'+money(p.quote?.amount)+'</td><td>'+(p.quote?money(p.price-p.quote.amount):'—')+'</td><td>'+b('Comparar','quote',p.id,'tiny')+'</td>':'<td><b>'+(avail(p)??'—')+'</b></td><td>'+money(p.price)+'</td><td>'+held(p)+'</td><td>'+(p.q??'—')+'</td><td>'+stockTag(p)+'</td><td>'+b('Movimentar','move',p.id,'tiny')+'</td>')+'</tr>').join('')):empty('Nenhum produto encontrado.'))+'<div class="between pager"><small>'+a.length+' produtos · Página '+(page+1)+' de '+Math.max(1,Math.ceil(a.length/n))+'</small><div class="flex">'+(page?b('Anterior','page',page-1,'tiny'):'')+((page+1)*n<a.length?b('Próxima','page',page+1,'tiny'):'')+'</div></div>'
- document.querySelectorAll('.priceTable td').forEach((td,i)=>td.dataset.label=['Produto','Loja','Referência','Diferença','Consulta'][i%5])
+ $('#rows').innerHTML=(a.length?table(pr?priceColumns:['Produto','Livre','Preço','Reserva','Saldo','Situação','Ações'],a.slice(page*n,page*n+n).map(p=>'<tr data-act="'+(pr?'edit':'info')+'" data-id="'+p.id+'"><td>'+summary(p)+'</td>'+(pr?'<td>'+avail(p)+'</td><td><strong>'+salePrice(p)+'</strong></td><td>'+stockTag(p)+'</td><td>'+b('Editar preço','edit',p.id,'tiny')+'</td>':'<td><b>'+(avail(p)??'—')+'</b></td><td>'+salePrice(p)+'</td><td>'+held(p)+'</td><td>'+(p.q??'—')+'</td><td>'+stockTag(p)+'</td><td>'+b('Movimentar','move',p.id,'tiny')+'</td>')+'</tr>').join('')):empty('Nenhum produto encontrado.'))+'<div class="between pager"><small>'+a.length+' produtos · Página '+(page+1)+' de '+Math.max(1,Math.ceil(a.length/n))+'</small><div class="flex">'+(page?b('Anterior','page',page-1,'tiny'):'')+((page+1)*n<a.length?b('Próxima','page',page+1,'tiny'):'')+'</div></div>'
+ document.querySelectorAll('.priceTable td').forEach((td,i)=>td.dataset.label=priceColumns[i%5])
 }
 function info(p){
- modal('Ficha do produto',pic(p).replace('<img','<img class="preview"')+'<h3>'+e(p.name)+'</h3><p>'+e([p.sku,...p.cat,p.number,p.edition,p.cond,p.lang,p.finish,p.rarity,p.location].filter(Boolean).join(' · '))+'</p><div class="between"><b class="big">'+money(p.price)+'</b>'+stockTag(p)+'</div><p>'+(pre(p)?'Cota ':'Saldo ')+(p.q??'não informado')+' · Reservas '+held(p)+' · Livre '+(avail(p)??'—')+'</p>'+(p.flag?'<p class="note warn">'+e(p.flag)+'</p>':'')+'<div class="actions">'+b('Editar','edit',p.id)+b('Movimentar','move',p.id,'primary')+b('Comparar preço','quote',p.id)+(idOf(p)?b('Ver variações','dx-card',idOf(p)):'')+(avail(p)>0&&!p.hidden?b('Vender','sell',p.id)+(pre(p)?'':b('Abrir leilão','lot',p.id)):'')+'</div><hr><p>'+e(p.desc)+'</p>'+(p.url?'<a target="_blank" rel="noopener" href="'+e(p.url)+'">Ficha original ↗</a>':''))
+ modal('Ficha do produto',pic(p).replace('<img','<img class="preview"')+'<h3>'+e(p.name)+'</h3><p>'+e([p.sku,...p.cat,p.number,p.edition,p.cond,p.lang,p.finish,p.rarity,p.location].filter(Boolean).join(' · '))+'</p><div class="between"><b class="big">'+salePrice(p)+'</b>'+stockTag(p)+'</div><p>'+(pre(p)?'Cota ':'Saldo ')+(p.q??'não informado')+' · Reservas '+held(p)+' · Livre '+(avail(p)??'—')+'</p>'+(p.flag?'<p class="note warn">'+e(p.flag)+'</p>':'')+'<div class="actions">'+b('Editar','edit',p.id)+b('Movimentar','move',p.id,'primary')+(idOf(p)?b('Ver variações','dx-card',idOf(p)):'')+(forSale(p)?b('Vender','sell',p.id)+(pre(p)?'':b('Abrir leilão','lot',p.id)):'')+'</div><hr><p>'+e(p.desc)+'</p>'+(p.url?'<a target="_blank" rel="noopener" href="'+e(p.url)+'">Ficha original ↗</a>':''))
 }
 function edit(p={}){
  photo=''
@@ -140,45 +146,27 @@ function lotInfo(id){
  const admin=view==='lots'
  modal('Lote #'+id,summary(goods(l.pid))+'<p>'+l.qty+' un. · '+dt(l.start)+' até '+dt(l.end)+'</p><div class="between"><b class="big">'+money(l.bids[0]?.amount??l.open)+'</b>'+lotStatus(l)+'</div>'+(!l.status&&l.start<=Date.now()&&l.end>Date.now()?'<hr><form id="bid" data-id="'+id+'">'+fields('buyer','Apelido','','text','required maxlength=60')+cash('amount','Lance (R$)',m)+submit('Simular lance de '+money(m)+' ou mais')+'</form>':'')+(admin&&!l.status?'<hr><div class="actions">'+(!l.bids.length?b('Cancelar lote','cancel',id):'')+(Date.now()>=l.start?b('Encerrar agora','closeLot',id,'primary'):'')+'</div>':'')+'<hr><h3>Histórico de lances</h3>'+l.bids.map(x=>'<div class="line"><b class="grow">'+e(x.buyer)+'</b><small>'+dt(x.time)+'</small>'+money(x.amount)+'</div>').join(''));tick()
 }
-function journal(){return heading('Movimentações',b(icon('down')+' Exportar histórico','history'),'Cada operação registra o saldo após a mudança.')+'<div class="panel">'+(s.log.length?table(['Data','Evento','Produto','Variação','Saldo','Livre','Observação'],s.log.map(t=>'<tr><td>'+dt(t.time)+'</td><td>'+tag(t.type)+'</td><td>'+e(t.name)+'</td><td>'+(t.delta??'—')+'</td><td>'+(t.q??'—')+'</td><td>'+(t.free??'—')+'</td><td>'+e(t.note)+'</td></tr>').join('')):empty('O histórico começa na primeira operação do piloto.'))+'</div>'}
+const movements=()=>s.log.filter(t=>t.type!=='Referência')
+function journal(){return heading('Movimentações',b(icon('down')+' Exportar histórico','history'),'Cada operação registra o saldo após a mudança.')+'<div class="panel">'+(movements().length?table(['Data','Evento','Produto','Variação','Saldo','Livre','Observação'],movements().map(t=>'<tr><td>'+dt(t.time)+'</td><td>'+tag(t.type)+'</td><td>'+e(t.name)+'</td><td>'+(t.delta??'—')+'</td><td>'+(t.q??'—')+'</td><td>'+(t.free??'—')+'</td><td>'+e(t.note)+'</td></tr>').join('')):empty('O histórico começa na primeira operação do piloto.'))+'</div>'}
 function report(){
  const a=s.products,paid=s.orders.filter(o=>o.status==='Pago'),amount=l=>sum(l.flatMap(o=>o.lines.map(i=>i.amount))),value=sum(a.map(p=>p.price*avail(p)))
  return heading('Indicadores',b('Exportar estoque','csv'),'Após descontos, antes de taxas e frete. Os saldos livres abaixo incluem cotas e códigos.')+metrics([['Valor livre',money(value),'A preço de venda'],['Recebido',money(amount(paid)),paid.length+' pedidos pagos'],['A receber',money(amount(s.orders.filter(o=>!o.status))),'Pedidos abertos'],['Sem custo',a.filter(p=>p.cost==null).length,'Cadastros a completar']])+'<div class="duo"><div class="box"><h2>Valor por categoria</h2><p>Somente a categoria principal, sem duplicidade.</p>'+cats().map(c=>[c,sum(a.filter(p=>p.cat[0]===c).map(p=>avail(p)*p.price))]).sort((a,b)=>b[1]-a[1]).filter(t=>t[1]).map(([c,v])=>'<div class="between">'+e(c)+'<b>'+money(v)+'</b></div><div class="bar"><div style="width:'+v*100/value+'%"></div></div>').join('')+'</div><div><div class="box"><h2>Conferência</h2><p>Revise antes de colocar à venda.</p>'+['Saldo desconhecido','Revisar cadastro','Baixo estoque','Sem saldo','Reservados'].map(f=>'<div class="line"><b class="grow">'+f+'</b>'+b('Ver produtos','review',f)+'</div>').join('')+'</div><div class="box"><h2>Origem dos saldos</h2><p>132 produtos na captura de 26/12/2026. Os códigos MX são internos do piloto. Nenhum pedido histórico ou cadastro de cliente foi importado.</p><a href="https://maximuxtcg.com/produtos/" target="_blank" rel="noopener">Catálogo oficial ↗</a></div></div></div>'
 }
-function prices(){return heading('Preços',b('Exportar seleção','csv'),'Compare com uma referência manual ou consulte a fonte externa. Os preços da loja não mudam automaticamente.')+'<p>Fonte externa · <a href="https://mypcards.com" target="_blank" rel="noreferrer">MYP Cards</a>. Confira edição, idioma, condição e acabamento antes de comparar.</p><details class="priceImport"><summary>Usar preços de um arquivo do MYP Cards</summary><p>Importe um JSON de produtos Pokémon da <a href="https://mypcards.com/acesso-api" target="_blank" rel="noopener">API do MYP Cards</a>. Para as cartas importadas, o arquivo tem prioridade neste navegador até ser removido. As datas indicam a importação. Os preços da loja permanecem iguais.</p><label>Importar ofertas NM<input id="mypFile" type="file" accept=".json,application/json"></label><button type="button" data-act="clear-prices">Remover preços importados</button><p id="priceStatus" role="status"></p></details><div class="panel">'+tools()+'<div id="rows" class="'+(view==="stock"?"stockTable":"priceTable")+'"></div></div>'}
-function quote(p){
- selected=p.id;quotes=[]
- modal('Comparar preço',summary(p)+'<p>Preço da loja · <b>'+money(p.price)+'</b></p>'+((p.history||[]).length?'<details><summary>Histórico de preços · '+p.history.length+'</summary>'+p.history.map(x=>'<p>'+dt(x.time)+' · '+e(x.origin)+' · '+money(x.amount)+'</p>').join('')+'</details>':'')+(p.quote?'<div class="note">Referência '+money(p.quote.amount)+' · '+e(p.quote.origin)+' · '+dt(p.quote.time)+'<br>Diferença '+money(p.price-p.quote.amount)+'</div>':'')+'<form id="search"><label class="full">Nome exato da carta<input required name="term" value="'+e(p.name.replace(/\s*\([^)]+\)$/,''))+'"></label>'+submit('Consultar MYP Cards')+'</form><p>Fonte · <a href="https://mypcards.com/" target="_blank" rel="noopener">MYP Cards ↗</a> · valores em reais, sujeitos à disponibilidade.</p><div id="matches"></div><hr><form id="quote" data-id="'+p.id+'">'+cash('amount','Referência manual (R$)')+fields('origin','Fonte','Cotação manual','text','required')+submit('Salvar referência')+'</form>')
-}
-async function compare(term,panel){
- const target=panel||$('#matches');target.textContent='Consultando…'
- try{
- const obj=await priceSearch(term,local)
- if(!target.isConnected)return
- quotes=[]
- target.innerHTML=obj.cards.map(c=>{
- let name=[c.imported?'Arquivo local de '+new Date(c.imported).toLocaleDateString('pt-BR'):'',c.name_pt||c.name_en,c.edition_code,c.card_code].filter(Boolean).join(' · ')
- let list=(c.prices||[]).map(t=>[t.min_price,'NM · '+t.language+' · '+t.printing])
- if(c.min_price)list.push([c.min_price,'Menor geral · '+(c.min_price_condition||'sem condição')])
- return '<h3>'+e(name)+'</h3>'+list.filter(([v])=>Number(v)>0).map(([v,label])=>{
- const j=quotes.push({amount:cents(v),origin:('MYP Cards · '+name+' · '+label).slice(0,149)})-1
- return '<div class="line"><span class="grow">'+e(label)+'<br>'+money(cents(v))+'</span>'+(panel?'':b('Usar referência','useQuote',j,'tiny'))+'</div>'}).join('')+(!list.length?'<p>Sem ofertas.</p>':'')
- }).join('')||'Nenhum resultado exato.'
- }catch(err){target.innerHTML='<p class="note warn">Consulta indisponível neste navegador. Confira a referência no site.</p>'}
- finally{if(panel)panel.insertAdjacentHTML('afterbegin','<p>Fonte · <a href="https://mypcards.com" target="_blank" rel="noopener">MYP Cards ↗</a></p>')}
+function prices(){
+ return heading('Preços da loja',b('Exportar seleção','csv'),'Produtos visíveis com preço de venda e estoque livre.')+'<div class="panel">'+tools()+'<div id="rows" class="priceTable"></div></div>'
 }
 async function imageFrom(url){
  let i=new Image();i.src=url;await i.decode();return i
 }
  function meta(){
   const state=()=>s,box=(name,body)=>'<section class="box"><h2>'+e(name)+'</h2>'+body+'</section>',note=t=>'<p>'+e(t)+'</p>',wrap=t=>'<div class="actions">'+t+'</div>'
-  return heading('Meta & decks','','18 listas de 60 cartas · recorte do Limitless de 23/12/2026')+'<div class="cards">'+examples.decks.map((d,i)=>box(d.name,note(d.place+'º lugar · '+sum(Object.entries(d.cards).map(([id,n])=>Math.min(n,sum(state().products.filter(p=>idOf(p)===id&&!p.hidden).map(avail)))))+' de 60 disponíveis na edição exata')+wrap(b('Ver no álbum','importDeck',i,'primary')+'<a href="https://play.limitlesstcg.com/tournament/'+e(d.event)+'/standings" target="_blank" rel="noopener">Torneio ↗</a>'))).join('')+'</div>'
+  return heading('Meta & decks','','18 listas de 60 cartas · recorte do Limitless de 23/12/2026')+'<div class="cards">'+examples.decks.map((d,i)=>box(d.name,note(d.place+'º lugar · '+sum(Object.entries(d.cards).map(([id,n])=>Math.min(n,sum(state().products.filter(p=>idOf(p)===id&&forSale(p)).map(avail)))))+' de 60 disponíveis na edição exata')+wrap(b('Ver no álbum','importDeck',i,'primary')+'<a href="https://play.limitlesstcg.com/tournament/'+e(d.event)+'/standings" target="_blank" rel="noopener">Torneio ↗</a>'))).join('')+'</div>'
  }
 function shop(){
  const collection=['album','camera'].includes(view)
  const words=['','Arena MaximuX','MaximuX TCG','Atelier MaximuX']
  const titles=['','Mega Gengar <em>ex</em>','Sua coleção, <em>sua escolha.</em>','Cartas que <em>contam histórias.</em>']
- const featured=[1091,1021,1110,1106,1172,1011,899,1166].map(goods).filter(p=>p&&!p.hidden&&avail(p)>0)
+ const featured=[1091,1021,1110,1106,1172,1011,899,1166].map(goods).filter(forSale)
  const f=featured.filter(p=>p.number).slice(0,3).reverse()
 
  root.innerHTML='<div class="shop"><header class="between">'+brand()+'<nav>'+b('Loja','go','shop',view==='shop'?'active':'')+b('Leilões','go','auction',view==='auction'?'active':'')+b('Meta & decks','go','meta')+b('Minhas cartas','go','album',collection?'active':'')+'</nav><div class="actions">'+themePick()+b(icon('orders')+' '+sum(Object.values(bag)),'cart')+'</div></header><div class="testMode shopNotice">Demo local · dados fictícios · sem cobrança</div>'+
@@ -191,12 +179,12 @@ function show(){
  for(const el of document.querySelectorAll('.banner,.classic,.original'))el.style.display=query||filter||cat?'none':''
  const priority=[1091,1110,1021,1106,1172,1011,1166,1104]
  const a=filtered().filter(x=>!x.hidden).sort((a,b)=>Number(avail(b)>0)-Number(avail(a)>0)||(priority.includes(a.id)?priority.indexOf(a.id):99)-(priority.includes(b.id)?priority.indexOf(b.id):99))
- $('#show').innerHTML='<div class="pageTitle"><h2>'+e(cat||'Catálogo')+'</h2><small>'+a.length+' produtos</small></div><div class="showcase">'+a.slice(0,16*(page+1)).map(p=>'<article class="tile">'+b(pic(p),'product',p.id,'art')+'<p>'+e([p.cat[0],p.lang,p.finish,p.cond].filter(Boolean).join(' · '))+'</p><h3>'+e(p.name)+'</h3><div class="between"><strong>'+money(p.price)+'</strong>'+(avail(p)>0?b(icon('plus'),'add',p.id,'primary tiny'):stockTag(p))+'</div></article>').join('')+'</div>'+(a.length>16*(page+1)?'<div class="pageTitle">'+b('Mostrar mais','more')+'</div>':'')+(!a.length?empty('Nenhum produto encontrado.'):'')
+ $('#show').innerHTML='<div class="pageTitle"><h2>'+e(cat||'Catálogo')+'</h2><small>'+a.length+' produtos</small></div><div class="showcase">'+a.slice(0,16*(page+1)).map(p=>'<article class="tile">'+b(pic(p),'product',p.id,'art')+'<p>'+e([p.cat[0],p.lang,p.finish,p.cond].filter(Boolean).join(' · '))+'</p><h3>'+e(p.name)+'</h3><div class="between"><strong>'+(forSale(p)?money(p.price):'')+'</strong>'+(forSale(p)?b(icon('plus'),'add',p.id,'primary tiny'):stockTag(p))+'</div></article>').join('')+'</div>'+(a.length>16*(page+1)?'<div class="pageTitle">'+b('Mostrar mais','more')+'</div>':'')+(!a.length?empty('Nenhum produto encontrado.'):'')
 }
 function switcher(i,n){
  const p=goods(i)
  if(!idOf(p))return ''
- const options=s.products.filter(x=>idOf(x)===idOf(p)&&!x.hidden&&(x===p||avail(x)>=(bag[x.id]||0)+n))
+ const options=s.products.filter(x=>idOf(x)===idOf(p)&&forSale(x)&&(x===p||avail(x)>=(bag[x.id]||0)+n))
  return options.length>1?'<select aria-label="Versão" data-swap="'+i+'">'+options.map(x=>'<option value="'+x.id+'" '+(x===p?'selected':'')+'>'+e([x.cond,x.lang,x.finish,money(x.price)].filter(Boolean).join(' · '))+'</option>').join('')+'</select>':''
 }
 function cart(){
@@ -205,9 +193,15 @@ function cart(){
  const previous=dlg.open&&$('#order')?Object.fromEntries(new FormData($('#order'))):orderDraft
 
  const rows=Object.entries(bag).filter(([i,n])=>n>0&&goods(i))
- modal(sale?'Registrar venda':'Sacola',rows.length?rows.map(([i,n])=>'<div class="line">'+pic(goods(i))+'<div class="grow"><b>'+e(goods(i).name)+'</b><small>'+e([goods(i).edition,goods(i).lang,goods(i).cond,goods(i).finish].filter(Boolean).join(' · '))+'</small><p>'+money(n*goods(i).price)+' · '+avail(goods(i))+' livres</p>'+switcher(i,n)+'</div><div class="flex">'+b('−','minus',i,'tiny')+n+b('+','plus',i,'tiny')+'</div></div>').join('')+'<hr><form id="order">'+(sale?ops.buyerInput(previous?.buyer||'Cliente piloto')+select('channel','Canal',['Balcão','WhatsApp','MYP Cards'],previous?.channel||'Balcão'):fields('buyer','Seu apelido fictício',previous?.buyer||'Colecionador','text','required maxlength=60'))+select('payment','Pagamento',['Pix','Cartão 10x','Dinheiro'],previous?.payment||'Pix')+'<div class="full" id="payTotal"></div><small class="full">O pedido reserva por '+(s.rules?.hours??24)+'h. Use dados fictícios.</small>'+(sale?b('Orçamento para WhatsApp','op-estimate','','full'):'')+submit(sale?'Criar pedido e reservar':'Simular pedido')+'</form>':empty('Sua sacola está vazia.'))
+ const unavailable=rows.some(([i,n])=>!forSale(goods(i))||n>avail(goods(i)))
+ modal(sale?'Registrar venda':'Sacola',rows.length?rows.map(([i,n])=>'<div class="line">'+pic(goods(i))+'<div class="grow"><b>'+e(goods(i).name)+'</b><small>'+e([goods(i).edition,goods(i).lang,goods(i).cond,goods(i).finish].filter(Boolean).join(' · '))+'</small><p>'+(forSale(goods(i))?money(n*goods(i).price):'Indisponível')+' · '+(avail(goods(i))??0)+' livres</p>'+switcher(i,n)+'</div><div class="flex">'+b('−','minus',i,'tiny')+n+b('+','plus',i,'tiny')+'</div></div>').join('')+'<hr><form id="order">'+(sale?ops.buyerInput(previous?.buyer||'Cliente piloto')+select('channel','Canal',['Balcão','WhatsApp','MYP Cards'],previous?.channel||'Balcão'):fields('buyer','Seu apelido fictício',previous?.buyer||'Colecionador','text','required maxlength=60'))+select('payment','Pagamento',['Pix','Cartão 10x','Dinheiro'],previous?.payment||'Pix')+'<div class="full" id="payTotal"></div><small class="full">O pedido reserva por '+(s.rules?.hours??24)+'h. Use dados fictícios.</small>'+(sale?b('Orçamento para WhatsApp','op-estimate','','full'):'')+submit(sale?'Criar pedido e reservar':'Simular pedido')+'</form>':empty('Sua sacola está vazia.'))
  if(!rows.length)return
  const form=$('#order')
+ if(unavailable){
+  $('#payTotal').textContent='Ajuste a quantidade ou remova os itens sem estoque disponível.'
+  for(const btn of form.querySelectorAll('button'))btn.disabled=true
+  return
+ }
  if(previous)form.elements.buyer.value=previous.buyer
  const calc=()=>{
   const pay=form.elements.payment.value,pix=s.rules?.pix??5
@@ -217,7 +211,7 @@ function cart(){
  form.onchange=calc;calc()
 }
 function csv(history){
- const rows=history?[['Data','Operação','Produto','Variação','Saldo','Livre','Nota'],...s.log.map(t=>[dt(t.time),t.type,t.name,t.delta,t.q,t.free,t.note])]:[['SKU','Produto','Categoria','Condição','Idioma','Acabamento','Edição','Número','Local','Saldo','Reservado','Livre','Preço R$','Custo R$','Referência R$','Fonte','Alerta','URL'],...filtered().map(p=>[p.sku,p.name,p.cat.join(' | '),p.cond,p.lang,p.finish,p.edition,p.number,p.location,p.q,held(p),avail(p),...[p.price,p.cost,p.quote?.amount].map(v=>val(v).replace('.',',')),p.quote?.origin,p.flag,p.url])]
+ const rows=history?[['Data','Operação','Produto','Variação','Saldo','Livre','Nota'],...movements().map(t=>[dt(t.time),t.type,t.name,t.delta,t.q,t.free,t.note])]:[['SKU','Produto','Categoria','Condição','Idioma','Acabamento','Edição','Número','Local','Saldo','Reservado','Livre','Preço R$','Custo R$','Alerta','URL'],...filtered().map(p=>[p.sku,p.name,p.cat.join(' | '),p.cond,p.lang,p.finish,p.edition,p.number,p.location,p.q,held(p),avail(p),...[forSale(p)?p.price:null,p.cost].map(v=>val(v).replace('.',',')),p.flag,p.url])]
  const blob=new Blob(['\uFEFF'+rows.map(r=>r.map(x=>'"'+(typeof x==='string'&&/^[\s]*[=+@-]/.test(x)?"'":'')+String(x??'').replaceAll('"','""')+'"').join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=history?'movimentos.csv':'estoque.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
@@ -243,21 +237,18 @@ document.addEventListener('click',async ev=>{
  case 'lotInfo':lotInfo(id);break
  case 'cancelOrder':case 'paid':if(confirm(act==='paid'?'Confirmar pagamento simulado e baixar saldo?':'Cancelar pedido e liberar reserva?'))await commit({type:'settle',id,paid:act==='paid'});break
  case 'closeLot':case 'cancel':if(confirm(act==='cancel'?'Cancelar lote e liberar reserva?':'Encerrar este lote agora? Se houver lance, um pedido será criado.'))await commit({type:act==='cancel'?'cancel':'close',id});break
- case 'quote':quote(p);break
- case 'useQuote':await commit({type:'quote',pid:selected,...quotes[id]});break
  case 'page':page=id;results();$('.tools').scrollIntoView();break
  case 'csv':case 'history':csv(act==='history');break
  case 'review':if(view!=='stock')go('stock');filter=arg;cat=query='';page=0;render();$('.tools').scrollIntoView();break
  case 'demo':await library.scan(seed.find(x=>x.id===1091).image);break
  case 'add':case 'minus':case 'plus':
- if(act!=='minus'&&(bag[id]||0)>=avail(p))throw Error('Não há mais unidades livres.')
+ if(act!=='minus'&&(!forSale(p)||(bag[id]||0)>=avail(p)))throw Error('Não há mais unidades livres.')
  bag[id]=(bag[id]||0)+(act==='minus'?-1:1);if(!bag[id])delete bag[id]
  persist();if(shopArea||view==='pos')render()
  if(act==='add'){dlg.close();toast(shopArea?'Adicionado à sacola':'Adicionado à venda')}else cart()
  break
- case 'clear-prices':clearPrices();$('#priceStatus').textContent='Arquivo removido. Consulta on-line ativada.';break
  case 'cart':cart();break
- case 'product':modal(p.name,pic(p).replace('<img','<img class="preview"')+'<div class="between"><b class="big">'+money(p.price)+'</b>'+stockTag(p)+'</div><p>'+e([p.edition,p.lang,p.finish,p.cond,p.rarity].filter(Boolean).join(' · '))+'</p><p>'+e(p.desc)+'</p>'+(avail(p)>0?b('Adicionar à sacola','add',id,'primary'):'')+(idOf(p)?b('Ver versões e coleção','dx-card',idOf(p)):'')+(avail(p)>0?'':b('Registrar interesse','dx-wantProduct',p.id))+'<p>Operação simulada no piloto.</p>');break
+ case 'product':modal(p.name,pic(p).replace('<img','<img class="preview"')+'<div class="between"><b class="big">'+salePrice(p)+'</b>'+stockTag(p)+'</div><p>'+e([p.edition,p.lang,p.finish,p.cond,p.rarity].filter(Boolean).join(' · '))+'</p><p>'+e(p.desc)+'</p>'+(forSale(p)?b('Adicionar à sacola','add',id,'primary'):'')+(idOf(p)?b('Ver versões e coleção','dx-card',idOf(p)):'')+(forSale(p)?'':b('Registrar interesse','dx-wantProduct',p.id))+'<p>Operação simulada no piloto.</p>');break
  case 'category':cat=arg==='Todos'?'':arg;page=0;render();$('#show').scrollIntoView();break
  case 'explore':$('#catalog').scrollIntoView({behavior:'smooth'});break
  case 'more':page++;show();break
@@ -277,8 +268,6 @@ document.addEventListener('submit',async ev=>{
  if(type==='lot')cmd={...cmd,qty:+a.qty,open:cents(a.open),step:cents(a.step),delay:+a.delay,duration:+a.duration}
  if(type==='order')cmd={...cmd,...a,channel:shopArea?'Vitrine':a.channel,lines:Object.entries(bag).map(([k,qty])=>({pid:+k,qty}))}
  if(type==='bid')cmd={type,id:pid,buyer:a.buyer,amount:cents(a.amount)}
- if(type==='quote')cmd={type,pid,origin:a.origin,amount:cents(a.amount)}
- if(type==='search')return await compare(a.term)
  await commit(cmd)
  if(type==='order'){orderDraft=null;bag={};persist();render();modal('Pedido #'+s.rev,shopArea?'<p>Reserva simulada. Nenhuma cobrança foi feita.</p>'+b('Continuar comprando','go','shop','primary'):'<p>Reserva registrada no balcão.</p>'+b('Ver pedidos','go','orders','primary'))}
  if(type==='bid')lotInfo(pid);if(type==='move'&&view==='scan')toast('Estoque atualizado')
@@ -292,12 +281,6 @@ document.addEventListener('change',async ev=>{
  if(t.id==='theme'){theme=t.value;localStorage.setItem('mx-theme',theme);history.replaceState(history.state,'',url());render()}
  if(t.id==='cat'||t.id==='filter'){cat=$('#cat').value;filter=$('#filter').value;page=0;view==='shop'?show():results()}
  if(t.id==='pid')t.form.elements.open.value=val(goods(t.value).price)
- if(t.id==='mypFile'&&t.files?.length){
-  const msg=$('#priceStatus')
-  try{const n=await importQuotes(t.files[0]);msg.textContent=n+' registro(s) importado(s) neste navegador.'}
-  catch(err){msg.textContent=err instanceof SyntaxError?'Arquivo JSON inválido.':err.message}
-  t.value='';return
- }
  if(t.files?.length){
   const url=URL.createObjectURL(t.files[0])
   try{if(['scanFile','takePhoto','nextPhoto'].includes(t.id)){
@@ -324,10 +307,10 @@ function front(f,words,titles){
  if(theme==='2')return '<div class="classic"><h2>'+(s.rules?.pix??5)+'% no Pix ou 10x sem juros</h2><a href="https://chat.whatsapp.com/HMnvm6DwDtaKkb7xUoBriB" target="_blank" rel="noreferrer">Grupo de Break no WhatsApp ↗</a></div><section class="original"><a class="clip" href="https://www.youtube.com/watch?v=1zkUQDXaklY" target="_blank" rel="noreferrer"><img src="../v2/img/11.jpg" alt="Reinado Delta"><b>Assistir ao trailer ↗</b></a><a href="#catalog" data-act="category" data-id="Pokemon 30 Anos"><img src="../v2/img/0.jpg" alt="Pokémon 30 anos"><b>Ver coleção de 30 anos</b></a></section>'
  const p=goods(1091)
  if(theme==='3'){
-  const cards=s.products.filter(x=>idOf(x)?.startsWith('me02.5-')&&!x.hidden&&avail(x)>0)
+  const cards=s.products.filter(x=>idOf(x)?.startsWith('me02.5-')&&forSale(x))
   const ids=new Set((JSON.parse(localStorage.getItem(personal))?.owned||[]).filter(x=>x.id.startsWith('me02.5-')).map(x=>x.id))
   return '<section class="banner"><div class="copy"><span class="kicker">Coleção em foco</span><h1>Heróis <em>Excelsos</em></h1><div class="focus">'+ids.size+' no álbum · '+new Set(cards.map(idOf)).size+' na loja</div>'+b('Ver coleção','dx-openSet','me02.5')+'</div><div class="fan">'+cards.slice(0,3).map(pic).join('')+'</div></section>'
  }
- if(theme==='1'&&p&&!p.hidden&&avail(p)>0)return '<section class="banner arena"><div class="copy"><span class="kicker">Carta em destaque · '+e(p.number)+'</span><h1>'+e(p.name.replace(/\s*\([^)]*\)$/,''))+'</h1><strong class="big">'+money(p.price)+'</strong>'+b('Ver carta '+icon('right'),'product',p.id)+'</div><div class="fan">'+pic(p)+'</div></section>'
+ if(theme==='1'&&forSale(p))return '<section class="banner arena"><div class="copy"><span class="kicker">Carta em destaque · '+e(p.number)+'</span><h1>'+e(p.name.replace(/\s*\([^)]*\)$/,''))+'</h1><strong class="big">'+money(p.price)+'</strong>'+b('Ver carta '+icon('right'),'product',p.id)+'</div><div class="fan">'+pic(p)+'</div></section>'
  return '<section class="banner"><div class="copy"><span class="kicker">'+words[theme]+'　/　Pokémon TCG</span><h1>'+(theme==='1'&&!f.some(x=>x.id===1091)?'Cartas <em>avulsas</em>':titles[theme])+'</h1>'+b('Explorar catálogo '+icon('right'),'explore')+'</div><div class="fan">'+f.map(pic).join('')+'</div></section>'
 }

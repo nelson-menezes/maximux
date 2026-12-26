@@ -1,4 +1,4 @@
-import {normalize,languages,variantsFor} from './database.mjs?v=real2'
+import {normalize,languages,variantsFor} from './database.mjs?v=store3'
 
 const catalogs={pt:'portuguese',en:'english',es:'spanish',it:'italian',de:'german',fr:'french',ja:'japanese',ko:'korean','zh-cn':'zh-hans','zh-tw':'zh-hant'}
 const clean=value=>normalize(value||'').replace(/[^\p{L}\p{N}]/gu,'')

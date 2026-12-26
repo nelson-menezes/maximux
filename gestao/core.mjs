@@ -1,11 +1,12 @@
-import {corpusUrl} from './prints.mjs?v=real2'
-import {operate,pre,expired} from './operations.mjs?v=real2'
+import {corpusUrl} from './prints.mjs?v=store3'
+import {operate,pre,expired} from './operations.mjs?v=store3'
 export const initial=products=>({rev:0,products,orders:[],lots:[],log:[]})
 export const product=(s,id)=>s.products.find(p=>p.id===Number(id))
 export function reserved(s,id){
  return (s.breaks||[]).filter(x=>x.pid===id&&!x.status).length+s.lots.filter(l=>l.pid===id&&!l.status).reduce((n,l)=>n+l.qty,0)+s.orders.filter(o=>!o.status).reduce((n,o)=>n+o.lines.filter(l=>l.pid===id).reduce((m,l)=>m+l.qty,0),0)
 }
 export const free=(s,p)=>p.q==null?null:p.q-reserved(s,p.id)
+export const listed=(s,p)=>!!p&&!p.hidden&&Number.isSafeInteger(p.price)&&p.price>0&&free(s,p)>0
 const need=(ok,msg)=>{if(!ok)throw Error(msg)}
 function number(n,min=1,max=100000000){need(Number.isSafeInteger(n)&&n>=min&&n<=max,'Revise os valores e quantidades.');return n}
 function text(t,max=150){need(typeof t==='string'&&t.trim()&&t.length<=max,'Preencha todos os campos obrigatórios.');return t.trim()}
@@ -72,7 +73,7 @@ export function apply(before,a,now=Date.now()){
  }else if(a.type==='order'){
   need(a.lines.length>0&&new Set(a.lines.map(l=>l.pid)).size===a.lines.length,'Verifique o pedido.')
   order(a.lines.map(l=>{
-   let item=product(s,number(l.pid));need(item&&!item.hidden&&free(s,item)>=number(l.qty),'Quantidade indisponível para '+item?.name)
+   let item=product(s,number(l.pid));need(listed(s,item)&&free(s,item)>=number(l.qty),'Quantidade indisponível para '+item?.name)
    const base=l.qty*item.price
    return {pid:item.id,qty:l.qty,amount:a.payment==='Pix'?Math.round(base*(100-(s.rules?.pix??5))/100):base}
   }),text(a.buyer,60),text(a.channel,40))
@@ -107,11 +108,6 @@ export function apply(before,a,now=Date.now()){
    if(l.status==='Arrematado')order([{pid:p.id,qty:l.qty,amount:l.bids[0].amount}],l.bids[0].buyer,'Leilão',l.id)
    log(l.status,p,0,'Leilão #'+l.id)
   }
- }else if(a.type==='quote'){
-  need(p,'Produto inválido')
-  p.quote={amount:number(a.amount),origin:text(a.origin),time:now}
-  ;(p.history??=[]).unshift({...p.quote})
-  log('Referência',p,0,p.quote.origin+' · R$ '+(a.amount/100).toFixed(2))
  }else throw Error('Ação inválida.')
  for(const item of s.products)need(item.q==null||free(s,item)>=0,'Quantidade comprometida.')
  return s

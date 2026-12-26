@@ -1,5 +1,5 @@
-import {sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=real2'
-import {idOf} from './database.mjs?v=real2'
+import {sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=store3'
+import {idOf} from './database.mjs?v=store3'
 export function workspace(api){
  const {b,e,money,dt,modal,commit,toast,heading,metrics,tag,goods,avail,summary,number,fields,cash,select,submit,render,go,examples,demo}=api
  const state=api.state

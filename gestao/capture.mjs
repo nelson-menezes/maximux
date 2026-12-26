@@ -1,6 +1,5 @@
-import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=real2'
-import {marketPanel} from './market.mjs?v=real2'
-import {details,languages,numberOf,variantsFor} from './database.mjs?v=real2'
+import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=store3'
+import {details,languages,numberOf,variantsFor} from './database.mjs?v=store3'
 
 const glyphs={
  gallery:'M3 4h18v16H3z M3 17l5-5 4 4 4-5 5 6 M15 8a1 1 0 1 0-2 0 1 1 0 1 0 2 0',
@@ -90,7 +89,7 @@ export function createCapture(api){
 
    input('cond','Estado',Object.entries(conditions).map(([k,v])=>option(k,k+' · '+v,first?.cond||'NM')).join(''))+
    (admin?'<label id="saleLabel">Venda (R$)<input type="number" inputmode="decimal" name="price" min="0.01" step="0.01" placeholder="Definir depois"></label><small class="full" id="saleHelp"></small>':'')+
-   '<div class="full priceAndSource"><div id="printNote" aria-live="polite"></div><div id="versionPrice" class="versionPrice" hidden></div></div>'+
+   '<div class="full priceAndSource"><div id="printNote" aria-live="polite"></div><div id="versionPrice" class="versionPrice" aria-live="polite" hidden></div></div>'+
    (usePhoto?'<label id="saveRef" class="full" hidden><input type="checkbox" name="photoRef"> '+(admin?'Usar esta foto no estoque e na vitrine':'Guardar minha foto nesta coleção')+'</label>':'')+
    '<div class="full quickCTA"><button type="submit" class="primary" disabled>'+glyph('check')+(toBatch?'Incluir no lote':destination)+'</button></div>'+
    (admin?'<details class="full moreStock"><summary>Custo e localização</summary><div><label>Custo unitário (R$)<input type="number" inputmode="decimal" name="cost" min="0" step="0.01"></label><label>Localização<input name="location" maxlength="80"></label></div></details>':'')+
@@ -102,6 +101,7 @@ export function createCapture(api){
    return x.lang===v.lang&&x.cond===v.cond&&(x.finish||pending)===v.finish
   })
   const refresh=()=>{
+   api.showStorePrice($('#versionPrice'),c,f.language.value,f.finish.value,f.cond.value)
    const item=matching(),n=item?(admin?item.q:item.qty):0
    $('#stockNow').textContent=n==null?'Saldo a conferir':(admin?'Em estoque · ':'Tenho · ')+n
    if(admin){
@@ -116,7 +116,6 @@ export function createCapture(api){
    }
   }
   let fetchId=0,data=null,lookup
-  const market=marketPanel($('#versionPrice'),c,api.local)
   const button=form.querySelector('button[type=submit]')
   const artbox=$('#referenceArt')
   const info=$('#printNote')
@@ -163,7 +162,6 @@ export function createCapture(api){
    const code=f.language.value,finish=f.finish.value
    displayPrint({frame:artbox,caption:$('#artTitle'),note:info,c,code,finish,data,lookup,
     products:products(c.id),personal:admin?[]:owned(c.id),fallback:art(c,code)})
-   market(code,finish,lookup)
    if(usePhoto){
     f.photoRef.checked=false
     $('#saveRef').hidden=!finish||finish===pending

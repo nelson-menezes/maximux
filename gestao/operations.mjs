@@ -1,5 +1,5 @@
-import {corpusUrl} from './prints.mjs?v=real2'
-import {idOf} from './database.mjs?v=real2'
+import {corpusUrl} from './prints.mjs?v=store3'
+import {idOf} from './database.mjs?v=store3'
 export const day=86400000
 export const pre=p=>p.cat.includes('Pré Venda')
 export const digital=p=>p.id===122||p.cat.some(c=>/código/i.test(c))
@@ -53,8 +53,6 @@ export function demoState(products,{samples},now=Date.now()){
  }
  for(const pid of [1091,843,1152]){
   const p=get(pid)
-  p.history=[15,7,1].map((n,i)=>({amount:p.price+(i-1)*2000,origin:'Referência fictícia',time:t(n)})).reverse()
-  p.quote=p.history[0]
   s.log.push({time:now,type:'Reserva',name:p.name,pid,delta:0,q:p.q,free:p.q-1,note:'Cenário inicial'})
  }
  return s
