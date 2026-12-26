@@ -81,8 +81,13 @@ async function install(){
 }
 const persist=()=>localStorage.setItem(bagKey,JSON.stringify(bag))
 const library=binder({demo,forSale,initialCard:params.get('carta'),stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag})
-paths.pos=paths.orders;paths.catalogue=paths.report;paths.offers=paths.orders
-Object.assign(paths,{reposicao:'M20 7V3l-3 3a9 9 0 1 0 3.4 10M20 3v6h-6M12 8v8M8 12h8',dashboard:paths.report,shipping:paths.stock,purchases:paths.orders,breaks:paths.stock,clients:'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',finance:paths.price,settings:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M10 15v6'})
+Object.assign(paths,{
+ pos:'M3 5h18v14H3z M3 10h18M7 15h3',catalogue:'M4 4h7v7H4z M14 4h6v7h-6z M4 14h7v6H4z M14 14h6v6h-6z',
+ offers:'M4 8h15l-4-4M20 16H5l4 4',shipping:'M2 17V5h12v12H9M14 9h4l4 5v3h-2M14 17h2M2 17h3M9 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0M20 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+ purchases:'M2 4h3l3 12h11l3-9H6M10 20h.1M18 20h.1',dashboard:'M3 11l9-8 9 8v10h-6v-7H9v7H3z',
+ finance:'M3 5h16v4M3 5v15h18V9H3M21 13h-6v3h6',export:'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8M12 12v4'
+})
+Object.assign(paths,{reposicao:'M20 7V3l-3 3a9 9 0 1 0 3.4 10M20 3v6h-6M12 8v8M8 12h8',breaks:paths.stock,clients:'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',settings:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M10 15v6'})
 const menu={dashboard:'Visão geral',pos:'Balcão',orders:'Pedidos',shipping:'Expedição',stock:'Estoque',reposicao:'Reposição',scan:'Adicionar carta',catalogue:'Catálogo de cartas',purchases:'Compras e pré-venda',offers:'Recompra',lots:'Leilões',breaks:'Box Break',clients:'Clientes e créditos',price:'Preços',finance:'Financeiro',report:'Indicadores',log:'Movimentações',settings:'Preferências'}
 const themePick=()=>'<select aria-label="Visual" class="theme" id="theme">'+['01 · Arena','02 · Original','03 · Atelier'].map((t,j)=>'<option value="'+(j+1)+'" '+(+theme===j+1?'selected':'')+'>'+t+'</option>').join('')+'</select>'
 const brand=()=>'<div class="brand" data-act="go" data-id="'+home+'"><img src="marca.png" alt="">MaximuX<i>TCG</i></div>'
@@ -100,10 +105,39 @@ function go(v){
  history.replaceState({cat,filter,query,page,y:scrollY,album:library.snapshot()},'',url())
  view=v;cat=filter=query='';page=0;document.body.classList.remove('menuOpen');dlg.close();history.pushState({},'',url());render();scrollTo(0,0)
 }
+const sections=[
+ ['Vendas',['pos','orders','shipping','clients','lots','breaks']],
+ ['Estoque',['stock','reposicao','scan','catalogue','purchases','offers']],
+ ['Administração',['price','finance','report','log','settings']]
+]
+const shortNav=matchMedia('(max-width:850px), (max-height:739px)')
+function sidebar(){
+ const link=k=>b(icon(k)+menu[k],'go',k,k===view?'active':'')
+ const current=Math.max(0,sections.findIndex(([,keys])=>keys.includes(view)))
+ const groups=sections.map(([title,keys],i)=>{
+  const links='<div class="sideLinks" id="group'+i+'">'+keys.map(link).join('')+'</div>'
+  if(!shortNav.matches)return '<section class="sideGroup"><h3>'+title+'</h3>'+links+'</section>'
+  return '<section class="sideGroup"><button class="sideToggle" data-act="section" data-id="'+i+'" aria-controls="group'+i+'" aria-expanded="'+(current===i)+'">'+title+icon('right')+'</button>'+links+'</section>'
+ }).join('')
+ return '<aside aria-label="Menu de gestão"><div class="sideHead">'+brand()+'<button class="mob" data-act="menu" aria-label="Fechar menu">'+icon('close')+'</button></div>'+
+  link('dashboard')+groups+'<div class="foot">'+installButton()+b(icon('export')+'Exportar CSV','csv')+'</div></aside>'
+}
+function menuOpen(open){
+ document.body.classList.toggle('menuOpen',open)
+ const toolbar=document.querySelector('.toolbar [data-act="menu"]')
+ toolbar?.setAttribute('aria-expanded',String(open))
+ if(open)document.querySelector('.sideHead button')?.focus()
+ else toolbar?.focus()
+}
+if(!shopArea){
+ matchMedia('(max-width:850px)').addEventListener('change',()=>document.body.classList.remove('menuOpen'))
+ shortNav.addEventListener('change',()=>{document.querySelector('aside').outerHTML=sidebar()})
+ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!dlg.open&&document.body.classList.contains('menuOpen'))menuOpen(false)})
+}
 function render(){
  document.body.dataset.theme=theme
  if(shopArea){shop();return}
- root.innerHTML='<aside>'+brand()+b('Fechar menu','menu','','mob')+'<small>Operação</small>'+Object.entries(menu).map(([k,v])=>b(icon(k)+v,'go',k,k===view?'active':'')).join('')+'<div class="foot">'+installButton()+b(icon('down')+'Exportar CSV','csv')+preview()+'</div></aside><div class="workspace"><div class="toolbar between"><div class="flex">'+b(icon('menu'),'menu','','mob')+'<span class="hideMobile">'+tag(demo?'Demo':'Piloto')+'</span>'+'<span class="muted hideMobile">'+(local?'SQLite local':'Dados deste navegador')+' · Base de 26/12/2026</span></div><div class="flex">'+themePick()+preview()+'</div></div>'+ops.demoLink()+'<section id="main"></section></div>'
+ root.innerHTML=sidebar()+'<button class="menuShade" aria-label="Fechar menu" data-act="menu" tabindex="-1"></button><div class="workspace"><div class="toolbar between"><div class="flex">'+'<button class="mob" data-act="menu" aria-label="Abrir menu" aria-expanded="'+document.body.classList.contains('menuOpen')+'">'+icon('menu')+'</button>'+'<span class="hideMobile">'+tag(demo?'Demo':'Piloto')+'</span>'+'<span class="muted hideMobile">'+(local?'SQLite local':'Dados deste navegador')+' · Base de 26/12/2026</span></div><div class="flex">'+themePick()+preview()+'</div></div>'+ops.demoLink()+'<section id="main"></section></div>'
  $('#main').innerHTML=({...ops,pos:counter,stock:inventory,lots:()=>lots(false),log:journal,scan:library.panel,catalogue:library.panel,offers:library.panel,price:prices,report:()=>report()+ops.insights()})[view]()
  if(['stock','price','pos'].includes(view))results()
  document.querySelectorAll('table').forEach(t=>{const cols=[...t.querySelectorAll('th')];for(const row of t.tBodies[0].rows)[...row.cells].forEach((td,i)=>td.dataset.label=cols[i]?.textContent||'')})
@@ -245,7 +279,10 @@ document.addEventListener('click',async ev=>{
  case 'copy':await navigator.clipboard.writeText(location.href);el.textContent='Link copiado';break
  case 'close':dlg.close();break
  case 'go':go(arg);break
- case 'menu':document.body.classList.toggle('menuOpen');break
+ case 'menu':menuOpen(!document.body.classList.contains('menuOpen'));break
+ case 'section':
+  for(const t of document.querySelectorAll('.sideToggle'))t.setAttribute('aria-expanded',String(t===el&&t.getAttribute('aria-expanded')==='false'))
+  break
  case 'edit':edit(p);break
  case 'move':move(p);break
  case 'info':info(p);break
