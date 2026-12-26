@@ -286,3 +286,8 @@ dialog:has(.fullCardForm[open]) .storeVersions{display:none}
 @container(max-width:145px){
  .tileOffer .purchase,.tileOffer strong{font-size:11px}
 }
+.requestCard{min-height:40px;padding:8px 13px;font-size:13px;color:var(--accent);background:transparent}
+#dexWish{margin-top:12px}
+#dexWish .contactChoice{display:flex;align-items:flex-start;gap:9px;cursor:pointer;font-weight:500;font-size:14px}
+#dexWish .contactChoice input{margin:2px 0;flex:none;accent-color:var(--accent);height:18px;width:18px}
+.wishTest{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px}

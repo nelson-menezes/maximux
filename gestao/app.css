@@ -145,3 +145,15 @@ summary.waitRow:after{content:"";width:7px;height:7px;border:solid var(--mut);bo
  .waitVariant{margin-left:0;padding:9px;font-size:13px}
  .waitList .bare{font-size:12px}
 }
+.waitNames{margin-top:5px;line-height:1.45;overflow-wrap:anywhere}
+.contactCount{margin:5px 0 12px;width:100%;color:var(--accent);background:var(--soft)}
+.contactLine{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
+.contactLine>div{flex:1;min-width:min(200px,100%);overflow-wrap:anywhere}
+.contactLine small,.contactDraft small{display:block;margin-top:4px}
+.contactLine button{min-height:40px;color:var(--accent)}
+.contactHistory summary{padding:8px 0;cursor:pointer}
+.contactDraft{overflow-wrap:anywhere}
+.contactDraft label{display:block;margin-top:15px}
+.contactDraft textarea{margin-top:7px;display:block;width:100%;resize:vertical;font-size:16px}
+.contactDraft .actions button{flex:1}
+.contactDraft .bare{width:100%}

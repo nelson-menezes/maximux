@@ -1,4 +1,4 @@
-import {availability} from './availability.mjs?v=store5'
+import {availability} from './availability.mjs?v=interest1'
 import {displayPrint,corpus,alternatives,corpusUrl} from './prints.mjs?v=shop4'
 import {createCapture} from './capture.mjs?v=restock1'
 import {loadDex,refresh,details,variantsFor,languages,normalize,numberOf,idOf} from './database.mjs?v=shop4'
@@ -226,12 +226,32 @@ export function binder(api){
   for(const input of dlg.querySelectorAll('select,input'))input.oninput=paint
   paint()
  }
- let wants=[]
- function interest(lines){
-  wants=lines
-  modal('Interesse na loja','<p>'+lines.length+' cartas · apenas no piloto</p><form id="dexWish">'+fields('buyer','Apelido fictício','Colecionador','text','required','full')+select('lang','Idioma',['Todos',...Object.values(languages)],languages[lang])+select('cond','Condição',['Todos',...conditions])+fields('finish','Acabamento desejado')+cash('budget','Máximo por carta',null,false)+submit('Registrar interesse')+'</form>')
+ let wants=[],requested
+ function interest(lines,choice=null){
+  wants=lines.map(v=>{
+   const c=d?.cards.get(v.dex)
+   return c?{...v,name:c.name+' · '+numberOf(c),edition:c.set.name,image:c.images.pt||c.images.en}:v
+  })
+  requested=choice
+  const first=wants[0]
+  const card=d?.cards.get(first.dex)
+  const label=choice?[choice.lang,choice.finish,choice.cond].filter(Boolean).join(' · ')||'Qualquer versão desta edição':''
+  const prefs=choice?'<small class="full">'+e(label)+'</small>':
+   select('lang','Idioma',['Todos',...Object.values(languages)],languages[lang])+select('cond','Estado',['Todos',...conditions])+fields('finish','Acabamento desejado')+cash('budget','Máximo por carta',null,false)
+  const header=wants.length===1?(card?mini(card):'<b>'+e(first.name)+'</b>'):'<b>'+wants.length+' cartas da sua lista</b>'
+  modal('Tenho interesse',header+'<form id="dexWish">'+prefs+
+   fields('buyer','Nome ou apelido','','text','required maxlength="60" autocomplete="off"','full')+
+   '<label class="full contactChoice"><input type="checkbox" name="consent"> A loja pode me chamar pelo WhatsApp quando houver estoque.</label>'+
+   '<label class="full" id="wishPhone" hidden>WhatsApp com DDD<input name="phone" type="tel" autocomplete="off" maxlength="22" placeholder="(16) 9XXXX-XXXX" disabled></label>'+
+   '<small class="full">O WhatsApp é opcional. Seu interesse ajuda a loja a repor o estoque. Não há reserva nem envio automático.</small>'+
+   (api.demo?'<div class="full wishTest"><small>Teste local · use dados fictícios</small>'+action('Usar exemplo','wishSample','','bare tiny')+'</div>':'')+
+   submit('Registrar interesse')+'</form>')
+  const f=$('#dexWish').elements
+  f.consent.onchange=()=>{
+   $('#wishPhone').hidden=f.phone.disabled=!f.consent.checked
+   f.phone.required=f.consent.checked
+  }
  }
-
  async function reconcile(){
   const rows=ourOffers().filter(o=>o.status==='Concluída'&&!mine.settled?.includes(o.id))
   if(!rows.length)return
@@ -370,6 +390,17 @@ export function binder(api){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));a.download='minhas-cartas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  async function act(k,id){
+  if(k==='interest'&&!admin()){
+   const v=JSON.parse(id),c=d.cards.get(v.dex)
+   if(!c)return
+   return interest([{dex:c.id,name:c.name,qty:1}],v)
+  }
+  if(k==='wishSample'&&api.demo){
+   const f=$('#dexWish').elements
+   f.buyer.value='Dani Teste';f.consent.checked=true;f.consent.onchange()
+   f.phone.value='(00) 90000-0000'
+   return
+  }
   if(k==='restock'&&admin()){
    const [dex,language,finish,cond]=JSON.parse(id)
    const code=Object.keys(languages).find(k=>languages[k]===language)
@@ -388,7 +419,7 @@ export function binder(api){
   if(k==='openSet'){edition=id;mode='all';search=lang='';go('album');return}
   if(k==='wantProduct'){
    const p=state().products.find(x=>x.id===+id)
-   return interest([{dex:idOf(p)||'sku-'+id,name:p.name,qty:1}])
+   return interest([{dex:idOf(p)||'sku-'+id,name:p.name,qty:1,edition:p.edition}],{lang:p.lang,finish:p.finish,cond:p.cond})
   }
   if(k==='tray')return showTray()
   if(k==='trayMinus'||k==='trayPlus'){
@@ -450,7 +481,13 @@ export function binder(api){
  }
  async function save(f,a){
   if(f.id==='dexQuick')return quick.save(f)
-  if(f.id==='dexWish')return commit({type:'ops-interest',aliasId:localStorage.getItem(personal+'-alerts'),buyer:a.buyer,lang:a.lang==='Todos'?'':a.lang,cond:a.cond==='Todos'?'':a.cond,finish:a.finish,budget:Math.round(100*a.budget),lines:wants})
+  if(f.id==='dexWish'){
+   const choice=requested||{lang:a.lang==='Todos'?'':a.lang,cond:a.cond==='Todos'?'':a.cond,finish:a.finish?.trim()||''}
+   const sample=api.demo&&a.phone?.replace(/\D/g,'')==='00900000000'
+   await commit({type:'ops-interest',silent:true,buyer:a.buyer,...choice,consent:a.consent==='on',phone:sample?'':a.phone,sample,budget:Math.round(100*(a.budget||0)),lines:wants})
+   toast(a.consent?'Interesse salvo com autorização de contato.':'Interesse registrado para reposição.')
+   return
+  }
   if(f.id==='dexGoal')return update(n=>{n.pokemon=a.name.trim()},draw)
   if(f.id==='dexReview'){
    const id=Number(f.dataset.id)

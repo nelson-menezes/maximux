@@ -1,5 +1,5 @@
 import {corpusUrl} from './prints.mjs?v=shop4'
-import {operate,pre,expired} from './operations.mjs?v=store5'
+import {operate,pre,expired} from './operations.mjs?v=interest1'
 export const initial=products=>({rev:0,products,orders:[],lots:[],log:[]})
 export const product=(s,id)=>s.products.find(p=>p.id===Number(id))
 export function reserved(s,id){

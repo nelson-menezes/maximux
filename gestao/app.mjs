@@ -7,11 +7,11 @@ if(!shopArea&&customerPages.has(route())){
  location.replace('../loja/'+location.search+location.hash)
  await new Promise(()=>{})
 }
-const workspace=shopArea?null:(await import('./workspace.mjs?v=store5')).workspace
-import {demoState,sampleDemand,personalSeed,threshold,pre,digital} from './operations.mjs?v=store5'
-import {binder} from './binder.mjs?v=store5'
+const workspace=shopArea?null:(await import('./workspace.mjs?v=interest1')).workspace
+import {demoState,sampleDemand,personalSeed,threshold,pre,digital} from './operations.mjs?v=interest1'
+import {binder} from './binder.mjs?v=interest1'
 import {idOf} from './database.mjs?v=shop4'
-import {apply,initial,free,reserved,product,listed} from './core.mjs?v=store5'
+import {apply,initial,free,reserved,product,listed} from './core.mjs?v=interest1'
 const $=s=>document.querySelector(s),root=$('#app'),dlg=$('dialog'),params=new URLSearchParams(location.search)
 const local=location.hostname==='127.0.0.1'&&location.port==='4377',demo=!local&&(params.has('demo')?params.get('demo')==='1':!localStorage.getItem('maximux-piloto-1'))
 const key=demo?'mx-training-1':'maximux-piloto-1',personal=demo?'mx-training-album-1':'mx-binder-v1',transfer=demo?'mx-training-transfer':'mx-transfer'
@@ -80,7 +80,7 @@ async function install(){
  modal('Instalar MaximuX','<img width="64" alt="" src="../img/app-180.png"><p>'+(ios?'Abra o link no Safari. Toque em Compartilhar → Adicionar à Tela de Início → Adicionar.':'Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial, se disponível.')+'</p><p>O piloto precisa de internet e pode abrir com dados separados do navegador.</p>'+b('Copiar link','copy'))
 }
 const persist=()=>localStorage.setItem(bagKey,JSON.stringify(bag))
-const library=binder({forSale,initialCard:params.get('carta'),stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag})
+const library=binder({demo,forSale,initialCard:params.get('carta'),stockItem:p=>{go('stock');query=p.sku;render();info(p)},shopArea,personal,transfer,key,examples,persist,e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state:()=>s,view:()=>view,cart,stockTag,bag:()=>bag})
 paths.pos=paths.orders;paths.catalogue=paths.report;paths.offers=paths.orders
 Object.assign(paths,{reposicao:'M20 7V3l-3 3a9 9 0 1 0 3.4 10M20 3v6h-6M12 8v8M8 12h8',dashboard:paths.report,shipping:paths.stock,purchases:paths.orders,breaks:paths.stock,clients:'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',finance:paths.price,settings:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M10 15v6'})
 const menu={dashboard:'Visão geral',pos:'Balcão',orders:'Pedidos',shipping:'Expedição',stock:'Estoque',reposicao:'Reposição',scan:'Adicionar carta',catalogue:'Catálogo de cartas',purchases:'Compras e pré-venda',offers:'Recompra',lots:'Leilões',breaks:'Box Break',clients:'Clientes e créditos',price:'Preços',finance:'Financeiro',report:'Indicadores',log:'Movimentações',settings:'Preferências'}
@@ -88,7 +88,7 @@ const themePick=()=>'<select aria-label="Visual" class="theme" id="theme">'+['01
 const brand=()=>'<div class="brand" data-act="go" data-id="'+home+'"><img src="marca.png" alt="">MaximuX<i>TCG</i></div>'
 const heading=(t,a='',sub='')=>'<div class="pageTitle"><div><h1>'+t+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="actions">'+a+'</div></div>'
 let orderDraft=null
-const ops=shopArea?null:workspace({backup:()=>({store:s,album:JSON.parse(localStorage.getItem(personal),(k,v)=>k==='photoRef'?undefined:v),bag}),keepCart:v=>orderDraft=v,e,b,money,dt,modal,commit,toast,heading,metrics:(...args)=>metrics(...args),tag,goods,avail,held,summary,number,fields,cash,select,submit,render,go,examples,demo,state:()=>s,theme:()=>theme,bag:()=>bag,reset,transfer})
+const ops=shopArea?null:workspace({read,backup:()=>({store:s,album:JSON.parse(localStorage.getItem(personal),(k,v)=>k==='photoRef'?undefined:v),bag}),keepCart:v=>orderDraft=v,e,b,money,dt,modal,commit,toast,heading,metrics:(...args)=>metrics(...args),tag,goods,avail,held,summary,number,fields,cash,select,submit,render,go,examples,demo,state:()=>s,theme:()=>theme,bag:()=>bag,reset,transfer})
 const valid=v=>shopArea?customerPages.has(v):Object.hasOwn(menu,v)
 if(!valid(view))view=home
 const preview=()=>'<a class="previewLink" href="../loja/?tema='+theme+'&amp;demo='+Number(demo)+'#shop" target="_blank" rel="noopener">'+icon('shop')+' Vitrine ↗</a>'

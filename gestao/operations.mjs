@@ -1,5 +1,6 @@
 import {corpusUrl,samePrint} from './prints.mjs?v=shop4'
 import {idOf} from './database.mjs?v=shop4'
+export const interestOwner=v=>v.phone?'tel:'+v.phone:v.watcher||v.aliasId?'local:'+(v.watcher||v.aliasId):'buyer:'+v.buyer.trim().toLocaleLowerCase('pt-BR')
 export const fitsRequest=(p,v)=>(!v.lang||p.lang===v.lang)&&(!v.cond||p.cond===v.cond)&&(!v.finish||samePrint(p.finish,v.finish))
 export const day=86400000
 export const pre=p=>p.cat.includes('Pré Venda')
@@ -113,15 +114,42 @@ export function operate(s,a,{need,text,number,now,id,log,free,product}){
   number(a.lines.length,1,500)
   for(const v of a.lines)receive(v,v.qty,v.cost,v.price)
   break
- case 'ops-interest':
-  for(const v of a.lines){
-   const buyer=text(a.buyer,60),dex=text(v.dex),name=text(v.name,210),qty=number(v.qty)
-   const cond=String(a.cond||''),lang=String(a.lang||''),finish=String(a.finish||''),budget=a.budget?number(a.budget):null
-   const list=s.interests??=[],prior=list.find(x=>!x.watcher&&x.buyer===buyer&&x.dex===dex&&x.cond===cond&&x.lang===lang&&x.finish===finish)
-   const aliasId=buyer==='Colecionador'&&a.aliasId?text(a.aliasId,60):''
-   if(prior)Object.assign(prior,{qty,time:now,budget,aliasId});else list.unshift({buyer,dex,name,qty,time:now,cond,lang,finish,budget,aliasId})
+ case 'ops-interest':{
+  const buyer=text(a.buyer,60),consent=a.consent===true,sample=consent&&a.sample===true
+  let phone=''
+  if(consent&&!sample){
+   const raw=String(a.phone||'').trim()
+   need(/^[+()0-9 .-]+$/.test(raw),'Informe o WhatsApp com DDD.')
+   phone=raw.replace(/\D/g,'')
+   if(phone.length>11&&phone.startsWith('55'))phone=phone.slice(2)
+   need(/^[1-9]\d(?:9\d{8}|[2-5]\d{7})$/.test(phone),'Confira o número brasileiro e o DDD.')
+   phone='55'+phone
+  }
+  const list=s.interests??=[]
+  const cond=String(a.cond||''),lang=String(a.lang||''),finish=String(a.finish||''),budget=a.budget?number(a.budget):null
+  for(const [i,v] of a.lines.entries()){
+   const dex=text(v.dex),name=text(v.name,210),qty=number(v.qty)
+   const row={buyer,dex,name,qty,cond,lang,finish,budget,phone,sample,consent,
+    edition:String(v.edition||'').slice(0,160),image:String(v.image||'').startsWith('https://assets.tcgdex.net/')?v.image:'',
+    time:now,requestId:id+'-'+i}
+   const prior=list.find(x=>!x.watcher&&!x.contactedAt&&interestOwner(x)===interestOwner(row)&&x.dex===dex&&(x.cond||'')===cond&&(x.lang||'')===lang&&samePrint(x.finish||'',finish))
+   if(prior)Object.assign(prior,row,{time:prior.time});else list.unshift(row)
   }
   break
+ }
+ case 'ops-contacted':{
+  const v=s.interests?.find(x=>x.requestId===a.requestId)
+  need(v?.consent&&(v.phone||v.sample),'Contato não autorizado.')
+  need(!!v.contactedAt===!!a.undo,'Esta fila já foi atualizada.')
+  const group=a.undo?s.interests.filter(x=>x.contactGroup===v.requestId):s.interests.filter(x=>a.ids?.includes(x.requestId))
+  need(group.includes(v),'Confira a lista de contatos.')
+  for(const x of group){
+   need(x.consent&&x.dex===v.dex&&interestOwner(x)===interestOwner(v)&&!!x.contactedAt===!!a.undo,'Confira a lista de contatos.')
+   if(a.undo){delete x.contactedAt;delete x.contactGroup}
+   else {x.contactedAt=now;x.contactGroup=v.requestId}
+  }
+  break
+ }
  case 'ops-credit':ledger(text(a.buyer,60),number(a.amount),text(a.note));break
  case 'ops-expense':expense(number(a.amount),text(a.note));break
  case 'ops-purchase':

@@ -1,5 +1,6 @@
-import {fitsRequest,sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=store5'
-import {restockPanel} from './restock.mjs?v=store5'
+import {contactAction} from './contact.mjs?v=interest1'
+import {fitsRequest,sum,pre,sealed,digital,threshold,balance,total,pending,expired,day} from './operations.mjs?v=interest1'
+import {restockPanel} from './restock.mjs?v=interest1'
 import {idOf} from './database.mjs?v=shop4'
 export function workspace(api){
  const {b,e,money,dt,modal,commit,toast,heading,metrics,tag,goods,avail,summary,number,fields,cash,select,submit,render,go,examples,demo}=api
@@ -91,6 +92,7 @@ export function workspace(api){
    r.n+=l.box?0:l.qty;r.gain+=cost(l)==null?0:l.amount-cost(l);map.set(l.pid,r)
   }
   for(const v of s.interests||[]){
+   if(v.contactedAt)continue
    const key=JSON.stringify([v.dex,v.lang,v.cond,v.finish,v.budget])
    wants.set(key,{...v,qty:(wants.get(key)?.qty||0)+v.qty})
   }
@@ -102,6 +104,7 @@ export function workspace(api){
   return heading('Preferências')+box('Regras da loja',form('rules',number('low','Mínimo geral',r.low??2,0)+number('card','Mínimo de avulsas',r.card??0,0)+number('hours','Reserva em horas',r.hours??24)+number('pix','Desconto Pix (%)',r.pix??5,0)+select('category','Mínimo específico',['',...new Set(state().products.map(p=>p.cat[0]))])+number('minimum','Mínimo da categoria',2,0)+ '<div class="full">'+Object.entries(r.categories||{}).map(([k,v])=>line(e(k),v+' un.')).join('')+'</div>','Salvar regras')+note('Valem para novas reservas. O mínimo da ficha individual tem prioridade.'))+box('Ambiente local',demoLink()+note('Troque o visual no topo. A demonstração é compartilhada pelos três visuais neste navegador.'))
  }
  async function act(k,arg){
+  if(['message','chat','copyMessage','contacted','reopen'].includes(k))return contactAction(api,k,arg)
   const s=state(),id=Number(arg),[bid,i]=arg.split('-').map(Number)
   switch(k){
    case 'demo':

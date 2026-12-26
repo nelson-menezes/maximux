@@ -1,7 +1,8 @@
 import {idOf} from './database.mjs?v=shop4'
-import {listed} from './core.mjs?v=store5'
+import {listed} from './core.mjs?v=interest1'
 import {samePrint} from './prints.mjs?v=shop4'
-import {fitsRequest} from './operations.mjs?v=store5'
+import {contacts} from './contact.mjs?v=interest1'
+import {fitsRequest,interestOwner} from './operations.mjs?v=interest1'
 
 export function restockRanking(s){
  const rows=new Map(),stock=new Map()
@@ -12,23 +13,23 @@ export function restockRanking(s){
   stock.get(dex).push(p)
  }
  for(const v of s.interests||[]){
-  if(!v.dex||(!v.watcher&&!v.buyer))continue
+  if(v.contactedAt||!v.dex||(!v.watcher&&!v.buyer))continue
   const products=stock.get(v.dex)||[]
   if(v.dex.startsWith('sku-')&&!products.length)continue
   // A price ceiling alone is a pricing issue, not a stock shortage.
   if(products.some(p=>listed(s,p)&&fitsRequest(p,v)))continue
-  const key=v.watcher||v.aliasId
-  const person=key?'watch:'+key:'buyer:'+v.buyer.trim().toLocaleLowerCase('pt-BR')
+  const person=interestOwner(v)
   const row=rows.get(v.dex)||{dex:v.dex,name:v.name,edition:v.edition||products[0]?.edition,
    image:v.image||products[0]?.image,users:new Set(),versions:[],other:products.some(p=>listed(s,p))}
   row.users.add(person)
   const lang=v.lang||'',cond=v.cond||'',finish=v.finish||''
   let part=row.versions.find(x=>x.lang===lang&&x.cond===cond&&samePrint(x.finish,finish))
   if(!part){
-   part={lang,cond,finish,users:new Set()}
+   part={lang,cond,finish,users:new Set(),names:new Map()}
    row.versions.push(part)
   }
   part.users.add(person)
+  part.names.set(person,v.buyer+(v.consent?' · WhatsApp autorizado':''))
   rows.set(v.dex,row)
  }
  const byCount=(a,b)=>b.users.size-a.users.size
@@ -48,7 +49,7 @@ export function restockPanel(api,compact=false){
   const label=[v.lang,v.finish,v.cond].filter(Boolean).join(' · ')||'Qualquer versão desta edição'
   const action=row.dex.startsWith('sku-')?b('Ver produto','info',row.dex.slice(4),'tiny'):
    b('Dar entrada','dx-restock',JSON.stringify([row.dex,v.lang,v.finish,v.cond]),'tiny')
-  return '<div class="waitVariant"><div><b>'+e(label)+'</b><small>'+people(v.users.size)+' em espera</small></div>'+action+'</div>'
+  return '<div class="waitVariant"><div><b>'+e(label)+'</b><small>'+people(v.users.size)+' em espera</small><small class="waitNames">'+[...v.names.values()].map(e).join(' / ')+'</small></div>'+action+'</div>'
  }
  function item(row,i){
   const n=row.users.size
@@ -66,8 +67,8 @@ export function restockPanel(api,compact=false){
    row.versions.map(v=>variant(row,v)).join('')+'</details>'
  }
  const body=rows.length?(compact?rows.slice(0,3):rows).map(item).join(''):'<p>Nenhuma carta sem estoque com gente esperando.</p>'
- if(compact)return '<section class="box waitList compactWait">'+head+body+'</section>'
- return head+'<section class="box waitList">'+body+'</section>'+
+ if(compact)return '<section class="box waitList compactWait">'+head+body+contacts(api,true)+'</section>'
+ return head+contacts(api,false)+'<section class="box waitList">'+body+'</section>'+
   '<p class="waitFoot">Cada pessoa conta uma vez por carta e edição, mesmo que peça várias cópias ou acompanhe mais de uma versão. A fila usa os interesses registrados neste navegador.</p>'+
-  '<p class="waitFoot">Quando uma cópia fica disponível na loja, a versão sai da fila. Veja as quantidades pedidas em Indicadores.</p>'+b('Ver indicadores','go','report','bare')
+  '<p class="waitFoot">Quando a versão entra na loja, quem autorizou o contato aparece na lista acima. O vendedor decide quando enviar a mensagem.</p>'+b('Ver indicadores','go','report','bare')
 }
