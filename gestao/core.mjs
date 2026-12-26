@@ -1,0 +1,82 @@
+export const initial=products=>({rev:0,products,orders:[],lots:[],log:[]})
+export const product=(s,id)=>s.products.find(p=>p.id===Number(id))
+export function reserved(s,id){
+ return s.lots.filter(l=>l.pid===id&&!l.status).reduce((n,l)=>n+l.qty,0)+s.orders.filter(o=>!o.status).reduce((n,o)=>n+o.lines.filter(l=>l.pid===id).reduce((m,l)=>m+l.qty,0),0)
+}
+export const free=(s,p)=>p.q==null?null:p.q-reserved(s,p.id)
+const need=(ok,msg)=>{if(!ok)throw Error(msg)}
+function number(n,min=1,max=100000000){need(Number.isSafeInteger(n)&&n>=min&&n<=max,'Revise os valores e quantidades.');return n}
+function text(t,max=150){need(typeof t==='string'&&t.trim()&&t.length<=max,'Preencha todos os campos obrigatórios.');return t.trim()}
+export function apply(before,a,now=Date.now()){
+ need(a.rev===before.rev,'Os dados mudaram. Atualize a página e confira novamente.')
+ const s=structuredClone(before),id=++s.rev
+ let p=product(s,a.pid)
+ function log(type,p,delta=0,note=''){
+  s.log.unshift({id,time:now,type,pid:p.id,name:p.name,delta,q:p.q,free:free(s,p),note})
+ }
+ function order(lines,buyer,channel,lot=null){
+  s.orders.unshift({id,lines,buyer,channel,lot,time:now})
+  for(const line of lines)log('Reserva',product(s,line.pid),0,'Pedido #'+id+' · '+line.qty+' un.')
+ }
+ if(a.type==='product'){
+  let creating=!p
+  if(creating){need(!a.pid,'Produto inválido');p={id:1000000+id,q:number(a.qty,0,9999999),stock:'Cadastro',cat:[],image:''};s.products.unshift(p)}
+  let prev=p.price,sku=text(a.sku,55)
+  need(!s.products.some(x=>x!==p&&x.sku.toLowerCase()===sku.toLowerCase()),'SKU já cadastrado.')
+  if(a.image){need(/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(a.image)&&a.image.length<350000,'Foto inválida.');p.image=a.image}
+  for(const k of ['edition','number','lang','cond','location','rarity','finish'])p[k]=String(a[k]||'').slice(0,120)
+  p.cat=[...new Set([text(a.category,90),...p.cat.slice(1)])]
+  Object.assign(p,{name:text(a.name,210),sku,price:number(a.price),cost:a.cost===null?null:number(a.cost,0),min:number(a.min,0),hidden:!!a.hidden})
+  if(a.checked)p.flag=''
+  log(creating?'Cadastro':'Edição',p,creating?p.q:0,prev&&prev!==p.price?'R$ '+(prev/100).toFixed(2)+' → '+(p.price/100).toFixed(2):sku)
+ }else if(a.type==='move'){
+  need(p,'Produto não encontrado');let old=p.q
+  need(old!=null||a.kind==='Contagem','Faça a primeira contagem antes de movimentar.')
+  need(['Contagem','Entrada','Saída'].includes(a.kind),'Tipo inválido')
+  const n=number(a.qty,a.kind==='Contagem'?0:1,9999999)
+  p.q=a.kind==='Contagem'?n:old+(a.kind==='Entrada'?n:-n)
+  need(free(s,p)>=0,'Saldo insuficiente ou reservado.')
+  log(a.kind,p,old==null?null:p.q-old,text(a.note))
+ }else if(a.type==='order'){
+  need(a.lines.length>0&&new Set(a.lines.map(l=>l.pid)).size===a.lines.length,'Verifique o pedido.')
+  order(a.lines.map(l=>{
+   let item=product(s,number(l.pid));need(item&&!item.hidden&&free(s,item)>=number(l.qty),'Quantidade indisponível para '+item?.name)
+   return {pid:item.id,qty:l.qty,amount:l.qty*item.price}
+  }),text(a.buyer,60),text(a.channel,40))
+ }else if(a.type==='settle'){
+  let o=s.orders.find(o=>o.id===a.id)
+  need(o&&!o.status,'Pedido já processado.')
+  o.status=a.paid?'Pago':'Cancelado';o.updated=now
+  for(const l of o.lines){
+   let x=product(s,l.pid);if(a.paid)x.q-=l.qty
+   log(a.paid?'Venda':'Liberação',x,a.paid?-l.qty:0,'Pedido #'+o.id)
+  }
+ }else if(a.type==='lot'){
+  need(p&&!p.hidden&&number(a.qty)<=free(s,p),'Sem saldo livre.')
+  const start=now+number(a.delay,0,43200)*60000
+  s.lots.unshift({id,pid:p.id,qty:a.qty,open:number(a.open),step:number(a.step),start,end:start+number(a.duration,1,43200)*60000,bids:[]})
+  log('Lote reservado',p,0,'Leilão #'+id+' · '+a.qty+' un.')
+ }else if(['bid','close','cancel'].includes(a.type)){
+  const l=s.lots.find(x=>x.id===a.id)
+  need(l&&!l.status,'Lote já encerrado.')
+  p=product(s,l.pid)
+  if(a.type==='bid'){
+   need(l.start<=now&&now<l.end,'O lote não está aberto.')
+   need(number(a.amount)>=(l.bids.length?l.bids[0].amount+l.step:l.open),'Lance abaixo do mínimo.')
+   l.bids.unshift({buyer:text(a.buyer,60),amount:a.amount,time:now});l.end=Math.max(l.end,now+30000)
+   log('Lance',p,0,'Lote #'+l.id+' · R$ '+(a.amount/100).toFixed(2))
+  }else{
+   if(a.type==='cancel')need(!l.bids.length,'Há lances registrados.')
+   l.status=a.type==='cancel'?'Cancelado':l.bids.length?'Arrematado':'Sem lances'
+   l.closed=now
+   if(l.status==='Arrematado')order([{pid:p.id,qty:l.qty,amount:l.bids[0].amount}],l.bids[0].buyer,'Leilão',l.id)
+   log(l.status,p,0,'Leilão #'+l.id)
+  }
+ }else if(a.type==='quote'){
+  need(p,'Produto inválido')
+  p.quote={amount:number(a.amount),origin:text(a.origin),time:now}
+  log('Referência',p,0,p.quote.origin+' · R$ '+(a.amount/100).toFixed(2))
+ }else throw Error('Ação inválida.')
+ for(const item of s.products)need(item.q==null||free(s,item)>=0,'Quantidade comprometida.')
+ return s
+}
