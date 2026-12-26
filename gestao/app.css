@@ -16,3 +16,87 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,3vw,42px);line-height:1.16;letter-sp
 .shop .banner .big{margin:0 0 18px;display:block}.shop .arena .fan{background:url(gengar.png) left center/auto 130% no-repeat;background-blend-mode:luminosity}.arena .fan img:only-child{transform:translateX(65%) rotate(10deg);width:37%}.arena .fan:before{display:none}.arena .copy{z-index:2}.arena .copy h1{margin-bottom:14px}.arena .copy h1 em{font-family:inherit}
 .original{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;margin-top:15px}.original a{position:relative;border-radius:9px;overflow:hidden;display:flex;background:#fff;align-items:center}.original img{width:100%}.original b{position:absolute;bottom:0;left:0;right:0;padding:30px 16px 15px;background:linear-gradient(transparent,#000e);color:white}.original .clip:before{content:'▶';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#dc211b;padding:10px 23px;border-radius:10px;font-size:22px;color:white}.classic{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.classic a{color:#65dc88;text-decoration:none}.classic h2{color:#ff5549}.shop .panel{padding:18px}.shop .tile .art:focus-visible{outline:3px solid var(--accent)}
 @media(max-width:650px){.shop nav a,.shop nav button{font-size:12px;padding:8px 3px}.shop nav{gap:6px}.original{grid-template-columns:1fr}.original a:last-child{min-height:110px;padding:6px 40% 6px 5px}.original a:last-child b{inset:0 0 0 auto;width:38%;padding:12px;background:#222;display:flex;align-items:center}.shop .arena .fan{background-size:auto 98%}.arena .fan img:only-child{width:121px}.classic{justify-content:center}.shop .tools select,.tools select{font-size:13px}.stockTable thead{display:none}.stockTable table,.stockTable tbody{display:block}.stockTable tr{display:grid;grid-template-columns:repeat(3,1fr);align-items:center;border-top:1px solid var(--line);padding:12px 13px;gap:9px}.stockTable td{display:block;border:0;padding:0}.stockTable td:first-child{grid-column:1/3;grid-row:1}.stockTable td:nth-child(6){grid-column:3;grid-row:1;text-align:right}.stockTable td:nth-child(7){display:none}.stockTable td:nth-child(3){grid-column:1;grid-row:2}.stockTable td:nth-child(4){grid-column:2;grid-row:2}.stockTable td:nth-child(5){display:none}.stockTable td:nth-child(2){grid-column:3;grid-row:2;text-align:right}.stockTable td:nth-child(2):before{content:'Livre '}.stockTable td:nth-child(4):before{content:'Reserva '}.stockTable td:before{color:var(--mut)}.stockTable td .product small{font-size:11px}.stockTable .product b{max-width:100%}.toolbar .theme{font-size:11px}.shop .actions{flex-wrap:nowrap}.box{overflow-wrap:anywhere}#matches .product{max-width:100%}.actions button{white-space:normal}.shop header{gap:6px}.shop .brand{font-size:16px;gap:5px}.shop .brand i{font-size:10px}.shop .theme{width:95px}.shop .actions button{padding:8px}.shop nav button{white-space:nowrap}}
+
+/* Painel do piloto */
+.toolbar{margin-bottom:10px;height:62px}
+.testMode{padding:6px 10px;background:var(--soft);border:0;color:var(--accent);font-size:12px;white-space:normal}
+.testMode:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.testMode:after{content:"›";font-size:16px;line-height:1}
+#main>.pageTitle{margin-top:18px}
+aside button{flex-shrink:0}
+aside>button{font-size:13px;padding-block:9px}
+.product,.product div,.box,.metrics>div,.full,.dexMini, .dexMini>div{min-width:0;overflow-wrap:anywhere}
+.box>h2{margin-bottom:14px}
+form{grid-template-columns:repeat(2,minmax(0,1fr))}
+form input[type=checkbox]{display:inline-block;width:auto}
+.line .product b{max-width:none}
+.line .product small{white-space:normal}
+.line button.bare{white-space:normal;max-width:100%;text-align:left}
+#estimate{width:100%;margin:15px 0}
+#choices{margin-top:15px}
+.task{width:100%;border:0;border-radius:0;border-top:1px solid var(--line);padding:11px 0;text-align:left;white-space:normal}
+.task:hover{background:var(--shade)}
+.task strong{display:grid;place-items:center;width:31px;height:29px;border-radius:7px;background:var(--soft);color:var(--accent);font-variant-numeric:tabular-nums}
+.task small{font-weight:400}
+.chart,.legend{display:flex;gap:8px;justify-content:space-around;margin:20px 0 8px}
+.chart>div{flex:1;text-align:center;min-width:0}
+.chart small{font-size:clamp(9px,1vw,12px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.column{height:155px;display:flex;gap:3px;align-items:end;justify-content:center;margin:7px 0;background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 25%;border-bottom:1px solid var(--line)}
+.column i{width:32%;max-width:26px;background:var(--accent);border-radius:3px 3px 0 0}
+.column i+i,.legend span+span:before{background:#9186e9}
+.legend{justify-content:center;gap:19px;color:var(--mut);font-size:12px}
+.legend span:before{content:"";display:inline-block;margin-right:6px;width:9px;height:9px;border-radius:2px;background:var(--accent)}
+.shop .tools{margin:12px 0}
+.dexTabs{flex-wrap:wrap}
+.shop .actions{flex-wrap:wrap}
+.shop header .actions{flex-wrap:nowrap}
+details{margin:12px 0}summary{cursor:pointer;color:var(--accent)}
+@media(max-width:1050px){
+ .table:not(.stockTable .table) table,.table:not(.stockTable .table) tbody{display:block}
+ .table:not(.stockTable .table) thead{display:none}
+ .table:not(.stockTable .table) tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:10px;padding:14px;border-top:1px solid var(--line)}
+ .table:not(.stockTable .table) td{white-space:normal;border:0;padding:0;font-size:13px;overflow-wrap:anywhere}
+ .table:not(.stockTable .table) td:before{content:attr(data-label);display:block;color:var(--mut);font-size:11px}
+ .priceTable td:first-child,.priceTable td:last-child,.table:not(#rows .table) td:nth-child(3),.table:not(#rows .table) td:last-child{grid-column:1/-1}
+ .priceTable .table td:first-child:before,.priceTable .table td:last-child:before{display:none}
+ .table:not(#rows .table) td:nth-child(2){grid-column:span 2}
+}
+@media(max-width:650px){
+ .toolbar{height:54px;margin-bottom:7px}
+ .testMode{width:100%;justify-content:center;font-size:11px}
+ .shop header{padding:9px 0 4px}.shop nav{justify-content:space-between;gap:1px;padding-top:4px}
+ .shop nav button{font-size:11.5px}
+ .shop .banner{min-height:205px}.banner .copy{padding:14px;z-index:1}.shop .banner h1{font-size:30px;margin:6px 0 10px}.banner .copy button{font-size:12px;padding:10px}
+ .banner .kicker{font-size:10px}.shop .banner .fan{height:190px}
+ .shop .original{grid-template-columns:1.5fr 1fr;gap:7px}.original a:last-child{padding:0;min-height:auto}.original a:last-child b,.original a b{inset:auto 0 0;width:100%;padding:6px;font-size:10px;background:#000a}.classic h2{font-size:17px}
+ .chart{gap:1px}.chart small{font-size:9px}.column{height:108px}
+ .metrics b{font-size:clamp(16px,4.8vw,21px)}
+ .metrics div{padding:12px 10px}
+ .metrics span{font-size:13px}.metrics small{display:block;line-height:1.2}
+ .shop .tools input,form input:not([type=checkbox]),textarea{font-size:16px}
+ .task small{max-width:95px;text-align:right}
+ .box .line{gap:8px}#dex .line .bare:has(.dexMini){width:100%;justify-content:flex-start}
+ #dex .box .between{flex-wrap:wrap}
+ #dex .dexTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
+ #dex .dexTabs button{padding:9px 0;font-size:12px}
+ .workspace #dex .dexTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .shop .categories{flex-wrap:wrap;gap:6px}.shop .categories button{padding:6px 9px;font-size:12px}
+ .pageTitle .actions{flex-wrap:wrap}.line .grow{overflow-wrap:anywhere}
+}
+@media(max-width:650px){
+ .shop .banner{display:flex;min-height:192px}
+ .shop .banner .copy{width:55%;padding:16px 0 16px 15px}
+ .shop .banner .fan{width:47%;top:0;height:100%;overflow:visible}
+ .shop .banner .fan img{width:55%}
+ .shop .banner .fan:before{width:90%;height:auto}
+ .shop .arena .fan{background-position:-18px center;background-size:auto 75%}
+ .shop .arena .fan img:only-child{transform:translateX(6%) rotate(9deg);width:68%}
+ .banner .kicker{letter-spacing:1px;font-size:9px}
+ .shop .banner .big{font-size:22px;margin-bottom:10px}
+ .shop .banner:not(.arena) .fan img:first-child{transform:translate(-35%,8%) rotate(-14deg) scale(.87)}
+ .shop .banner:not(.arena) .fan img:nth-child(2){transform:translate(36%,7%) rotate(16deg) scale(.86)}
+ .shop .theme{width:112px;padding-inline:6px;font-size:11px}
+ .testMode{gap:6px}
+ .box .line .product b{font-size:13px}
+}
+.banner .focus{font-size:14px;margin:8px 0 15px;color:white}.banner .copy button{white-space:normal}.shop .tools input[type=search]{scroll-margin-top:10px}.line select[data-swap]{font-size:12px;width:100%}

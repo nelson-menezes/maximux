@@ -4,7 +4,7 @@ import {identify} from './vision.mjs'
 export function binder(api){
  const {e,b,icon,go,money,dlg,modal,toast,error,commit,avail,render,fields,cash,number,select,submit,state,view,cart,stockTag}=api
  const $=s=>document.querySelector(s)
- const personal='mx-binder-v1'
+ const personal=api.personal
  const read=()=>JSON.parse(localStorage.getItem(personal))||{rev:0,owned:[],decks:[{name:'Meu primeiro deck',cards:{}}],active:0}
  let mine=read(),d,mode='sets',edition='',lang='',search='',limit=30,scope='',selected,activeSet='',token=0,scanToken=0,rarity='',notice=''
  const admin=()=>!['album','shop','auction','camera'].includes(view())
@@ -39,10 +39,14 @@ export function binder(api){
  }
  let attempted=false
  async function receiveDeck(){
-  const incoming=sessionStorage.getItem('mx-transfer')
+  const incoming=sessionStorage.getItem(api.transfer)
   if(!incoming||view()!=='album')return
-  sessionStorage.removeItem('mx-transfer')
+  sessionStorage.removeItem(api.transfer)
   const source=JSON.parse(incoming)
+  if(source.cards){
+   if(sum(Object.values(source.cards))!==60||Object.keys(source.cards).some(k=>!d.cards.has(k)))throw Error('Lista incompleta.')
+   return update(n=>{const i=n.decks.findIndex(v=>v.name===source.name&&JSON.stringify(v.cards)===JSON.stringify(source.cards));n.active=i<0?n.decks.push(source)-1:i},()=>mode='deck')
+  }
   const setIds={'30C':'30th',ASC:'me02.5',BLK:'sv10.5b',CRI:'me04',DLR:'me06',DRI:'sv10',JTG:'sv09',MEE:'mee',MEG:'me01',PBL:'me05',PFL:'me02',POR:'me03',PRE:'sv08.5',SCR:'sv07',SFA:'sv06.5',SSP:'sv08',SVI:'sv01',TEF:'sv05',TWM:'sv06',WHT:'sv10.5w'}
   const cards={},unmatched=[]
   for(const [code,num,name,qty] of source.list){
@@ -60,7 +64,7 @@ export function binder(api){
   const stamp=++token
   Promise.resolve().then(async()=>{
    try{
-    mine=read();d=await loadDex();await receiveDeck().catch(error)
+    mine=read();d=await loadDex();await reconcile();await receiveDeck().catch(error)
     if(stamp!==token||!$('#dex'))return
     draw()
     if(!attempted){attempted=true;sync(false)}
@@ -72,22 +76,22 @@ export function binder(api){
   const root=$('#dex')
   if(!root)return
   const a=admin(),scan=['scan','camera'].includes(view())
-  const tabs=a?[['sets','Coleções'],['all','Todas as cartas'],['stock','Em estoque']]:[['sets','Coleções'],['all','Catálogo'],['owned','Tenho'],['missing','Faltantes'],['extra','Repetidas'],['deck','Decks'],['offers','Ofertas']]
+  const tabs=a?[['sets','Coleções'],['all','Todas as cartas'],['stock','Em estoque']]:[['sets','Coleções'],['all','Catálogo'],['owned','Tenho'],['missing','Faltantes'],['extra','Repetidas'],['deck','Decks'],['offers','Ofertas'],['goals','Metas']]
   if(!tabs.some(x=>x[0]===mode))mode='sets'
-  root.innerHTML='<div class="pageTitle"><div><h1>'+(scan?'Scanner de cartas':a?'Catálogo de cartas':'Minhas cartas')+'</h1><p>'+(a?'Gestão da loja · '+fmt(d.all.length)+' cartas físicas':fmt(sum(mine.owned.map(x=>x.qty)))+' cópias · '+new Set(mine.owned.map(x=>x.id)).size+' cartas diferentes · '+new Set(mine.owned.map(x=>d.cards.get(x.id)?.set.id)).size+' coleções')+'</p></div><div class="actions">'+
-   (scan?b('Voltar ao catálogo','go',a?'catalogue':'album'):b(icon('scan')+' Escanear carta','go',a?'scan':'camera','primary'))+
+  root.innerHTML='<div class="pageTitle"><div><h1>'+(view()==='offers'?'Recompra':scan?'Scanner em lote':a?'Catálogo de cartas':'Minhas cartas')+'</h1><p>'+(a?'Gestão da loja · '+fmt(d.all.length)+' cartas físicas':fmt(sum(mine.owned.map(x=>x.qty)))+' cópias · '+new Set(mine.owned.map(x=>x.id)).size+' cartas diferentes · '+new Set(mine.owned.map(x=>d.cards.get(x.id)?.set.id)).size+' coleções')+'</p></div><div class="actions">'+
+   (tray().length?action('Conferir lote · '+sum(tray().map(x=>x.qty)),'tray'):'')+(scan?b('Voltar ao catálogo','go',a?'catalogue':'album'):b(icon('scan')+' Escanear carta','go',a?'scan':'camera','primary'))+
    (!a&&!scan?action('Exportar','export'):'')+'</div></div>'+
    (scan?scanView():view()==='offers'?offers():('<div class="dexTabs">'+tabs.map(([k,t])=>action(t,'mode',k,k===mode?'on':'')).join('')+'</div>'+
-   (mode==='deck'?deckView():mode==='offers'?offers():'<div class="dexSearch"><input id="dexQuery" type="search" placeholder="Nome, número ou coleção" value="'+e(search)+'">'+sets('dexSet',edition)+langs()+'</div><div id="dexGrid"></div>')))+status()
+   (mode==='goals'?goals():mode==='deck'?deckView():mode==='offers'?offers():'<div class="dexSearch"><input id="dexQuery" type="search" placeholder="Nome, número ou coleção" value="'+e(search)+'">'+sets('dexSet',edition)+langs()+'</div><div id="dexGrid"></div>')))+status()
   if($('#dexGrid'))grid()
  }
  function grid(){
   const el=$('#dexGrid'),q=normalize(search.trim()),bySet=d.sets.get(edition)
   const countMap=new Map()
-  for(const item of mine.owned)countMap.set(item.id,(countMap.get(item.id)||0)+item.qty)
-  const stocked=new Set(state().products.filter(p=>avail(p)>0&&!p.hidden).map(idOf))
+  for(const item of mine.owned)if(!lang||item.lang===languages[lang])countMap.set(item.id,(countMap.get(item.id)||0)+item.qty)
+  const stocked=new Set(state().products.filter(p=>avail(p)>0&&!p.hidden&&(!lang||p.lang===languages[lang])).map(idOf))
   const filter=c=>(!lang||c.names[lang])&&(!q||q.split(/\s+/).every(w=>c.search.includes(w)))&&
-    (mode==='owned'?countMap.has(c.id):mode==='extra'?countMap.get(c.id)>1:mode==='missing'?!countMap.has(c.id):mode==='stock'?stocked.has(c.id):true)
+    (mode==='owned'?countMap.has(c.id):mode==='extra'?owned(c.id).some(x=>(!lang||x.lang===languages[lang])&&x.qty>1):mode==='missing'?!countMap.has(c.id):mode==='stock'?stocked.has(c.id):true)
   const paging=n=>n>limit?'<div class="dexNext">'+action('Mostrar mais','next')+'</div>':''
   const summary=(n,t)=>'<div class="between dexCount"><h3>'+fmt(n)+' '+t+'</h3>'+((edition||lang||search)?action('Limpar filtros','clear','','bare'):'')+'</div>'
   if(mode==='sets'&&!bySet){
@@ -103,7 +107,8 @@ export function binder(api){
   }
   const matched=(bySet?bySet.cards:d.collection.flatMap(st=>st.cards)).filter(filter)
   el.innerHTML=summary(matched.length,'cartas')+(bySet?'<div class="dexSetHead"><h2>'+e(bySet.names[lang]||bySet.name)+'</h2>'+action('Ver coleções','mode','sets')+'</div>':'')+
-   (mode==='missing'&&matched.some(c=>stocked.has(c.id))?action('Comprar faltantes disponíveis','buySet','','primary'):'')+
+   (mode==='extra'?action('Oferecer repetidas em lote','bulk','','primary'):'')+
+   (mode==='missing'&&matched.length>600?'<p>Escolha uma coleção ou refine a busca para conferir preços e faltantes.</p>':mode==='missing'&&matched.length?coverage(matched.map(c=>[c.id,1]))+action('Conferir faltantes','buySet','','primary'):'')+
    '<div class="dexCards">'+matched.slice(0,limit).map(c=>{
     const n=countMap.get(c.id)||0
     return action('<div class="dexArt">'+thumb(c)+(n&&!admin()?'<strong>×'+n+'</strong>':'')+'</div><span>'+e(title(c))+'</span><small>'+e(c.set.name)+' · '+e(numberOf(c))+'</small>'+(stocked.has(c.id)?'<small class="inStore">Disponível na loja</small>':''),'card',c.id,'dexTile')
@@ -111,17 +116,115 @@ export function binder(api){
   activeSet=matched
  }
  function deckView(){
-  const cards=Object.entries(deck().cards),total=sum(cards.map(x=>x[1])),missing=sum(cards.map(([id,q])=>Math.max(0,q-count(id))))
-  return '<div class="box"><div class="between"><select aria-label="Deck" id="dexDeck">'+mine.decks.map((n,i)=>option(i,n.name,mine.active)).join('')+'</select>'+action('Novo deck','newDeck')+'</div><h2 class="dexCount">'+total+' / 60 cartas</h2><p>'+missing+' cópias faltantes · Rascunho sem validação de torneio</p><div class="actions">'+action('Adicionar cartas','mode','all','primary')+(missing?action('Comprar faltantes','buyDeck'):'')+'</div>'+cards.map(([id,n])=>{
+  lang='';const cards=Object.entries(deck().cards),total=sum(cards.map(x=>x[1])),missing=sum(cards.map(([id,q])=>Math.max(0,q-count(id))))
+  return '<div class="box"><div class="between"><select aria-label="Deck" id="dexDeck">'+mine.decks.map((n,i)=>option(i,n.name,mine.active)).join('')+'</select>'+action('Novo deck','newDeck')+'</div><h2 class="dexCount">'+total+' / 60 cartas</h2><p>'+missing+' cópias faltantes · Rascunho sem validação de torneio</p>'+coverage(cards.map(([id,n])=>[id,Math.max(0,n-count(id))]))+'<div class="actions">'+b('Meta & decks','go','meta')+''+action('Adicionar cartas','mode','all','primary')+(missing?action('Comprar faltantes','buyDeck'):'')+'</div>'+cards.map(([id,n])=>{
    const c=d.cards.get(id)
    return '<div class="line">'+(c?action(mini(c),'card',id,'bare'):e(id))+'<div class="grow"></div><small>Tenho '+count(id)+'</small>'+action('−','decDeck',id,'tiny')+n+action('+','incDeck',id,'tiny')+'</div>'
   }).join('')+'</div>'
  }
+ const trayKey=()=>api.key+(admin()?'-store':'-customer')
+ const tray=()=>JSON.parse(localStorage.getItem(trayKey())||'[]')
+ const storeTray=rows=>localStorage.setItem(trayKey(),JSON.stringify(rows))
+ let preset={},staging=false
+ const label=v=>[v.lang,v.finish,v.cond].join(' · ')
+ const same=(v,x)=>x.id===v.dex&&label(v)===label(x)
+ const ourOffers=()=> (state().offers||[]).filter(o=>mine.offers?.includes(o.id))
+ const pledged=x=>sum(ourOffers().filter(o=>same(o,x)&&!['Recusada','Concluída'].includes(o.status)).map(o=>o.qty))
+ const record=(n,v)=>{
+  let x=n.owned.find(x=>same(v,x))
+  if(x)x.qty+=v.qty
+  else n.owned.unshift({id:v.dex,lang:v.lang,cond:v.cond,finish:v.finish,qty:v.qty})
+ }
+ function showTray(){
+  const rows=tray()
+  modal('Conferir lote',rows.map((v,i)=>'<div class="line"><div class="grow"><b>'+e(v.name)+'</b><p>'+e(label(v))+(admin()?' · '+money(v.price):'')+'</p></div>'+action('−','trayMinus',i,'tiny')+v.qty+action('+','trayPlus',i,'tiny')+'</div>').join('')+'<p>Reduza a zero para remover. '+(admin()?'Versões existentes mantêm o preço de venda e recebem o novo saldo.':'As cópias serão somadas à coleção.')+'</p><div class="actions">'+b('Mais cartas','go',admin()?'scan':'camera')+(rows.length?action('Salvar '+sum(rows.map(x=>x.qty))+' cópias','publish','','primary'):'')+'</div>')
+ }
+ function offerBatch(){
+  const items=mine.owned.map((x,i)=>({i,x,n:x.qty-pledged(x)-1})).filter(v=>v.n>0)
+  modal('Vender repetidas',items.length?'<p>Preserve uma cópia por versão. Zere as que não deseja oferecer. Ajuste o preço por carta.</p><form id="dexLot">'+fields('buyer','Apelido fictício','Colecionador','text','required maxlength=60','full')+items.map(({i,x,n})=>'<div class="full">'+mini(d.cards.get(x.id))+'<small>'+e(label(x))+'</small></div>'+number('q'+i,'Quantidade',n,0)+cash('v'+i,'Preço unitário',100)).join('')+submit('Enviar lote para avaliação')+'</form>':'<p>Não há cópias repetidas livres nesta versão.</p>')
+ }
  function offers(){
-  return '<div class="box"><h2>Ofertas à loja</h2><p>Propostas de teste sujeitas à conferência presencial. A avaliação não altera o estoque.</p>'+((state().offers||[]).filter(o=>admin()||mine.offers?.includes(o.id)).map(o=>'<div class="line"><div class="grow"><b>'+e(o.name)+'</b><p>'+e([o.buyer,o.lang,o.finish,o.cond].join(' · '))+'</p>'+o.qty+' × '+money(o.price)+' · '+e(o.status||'Aguardando avaliação')+'</div>'+(admin()&&!o.status?action('Avaliar','review',o.id):action('Ver carta','card',o.dex))+'</div>').join('')||'<div class="empty">Nenhuma proposta recebida.</div>')+'</div>'
+  const list=admin()?state().offers||[]:ourOffers()
+  return '<div class="box"><h2>Ofertas à loja</h2><p>Confira quantidade, estado e valor antes da entrada. Pagamentos e créditos são simulados.</p>'+(!admin()?action('Vender repetidas em lote','bulk'):'')+(list.map(o=>'<div class="line"><div class="grow"><b>'+e(o.name)+'</b><p>'+e([o.buyer,o.lang,o.finish,o.checked||o.cond,o.batch?'Lote #'+o.batch:''].filter(Boolean).join(' · '))+'</p>'+(o.accepted||o.qty)+' × '+money(o.price)+' · '+e(o.status||'Aguardando avaliação')+' '+e(o.payment)+'</div>'+(!['Recusada','Concluída'].includes(o.status)&&(admin()||o.status==='Contraproposta')?action('Avaliar','review',o.id):action('Ver carta','card',o.dex))+'</div>').join('')||'<div class="empty">Nenhuma proposta recebida.</div>')+'</div>'
+ }
+ function review(id){
+  const o=state().offers.find(x=>x.id===id),inspect=o.status==='A conferir'
+  const counter=o.status==='Contraproposta'
+  modal('Avaliar recompra',mini(d.cards.get(o.dex))+'<p>'+o.qty+' × '+money(o.price)+' · '+e(priced(o))+'</p><form id="dexReview" data-id="'+id+'">'+(inspect?number('qty','Aceitas',o.qty)+select('cond','Condição verificada',conditions,o.cond)+cash('sale','Venda sugerida',2*o.price)+select('payment','Pagamento',['Crédito','Dinheiro']):'')+cash('price','Custo por unidade',o.price)+select('decision','Decisão',inspect?['Dar entrada','Recusada']:counter?['Aceitar contraproposta','Recusada']:['A conferir','Contraproposta','Recusada'])+submit(inspect?'Concluir avaliação':'Confirmar decisão')+'</form>')
+ }
+ function goals(){
+  const targets=mine.goals||[],done=targets.filter(v=>mine.owned.some(x=>x.id===v.dex&&x.lang===v.lang&&x.finish===v.finish))
+  const pokemon=mine.pokemon||'',arts=pokemon?d.all.filter(c=>Object.values(c.names).some(t=>normalize(t).includes(normalize(pokemon)))):[]
+  const set=d.sets.get(edition)
+  return '<section class="box"><h2>Master set pessoal</h2><p>Selecione a coleção e o idioma para acompanhar por número. Na ficha, marque os acabamentos que também deseja completar.</p><div class="dexSearch">'+sets('dexSet',edition)+langs()+'</div>'+(set?'<p>'+set.cards.filter(c=>(!lang||c.names[lang])&&owned(c.id).some(x=>!lang||x.lang===languages[lang])).length+' de '+set.cards.filter(c=>!lang||c.names[lang]).length+' números</p>'+action('Ver faltantes','mode','missing'):'')+'<h3>Variantes · '+done.length+' / '+targets.length+'</h3>'+targets.map((v,i)=>'<div class="line"><div class="grow">'+action(e(v.name),'card',v.dex,'bare')+'<br>'+e(v.lang+' · '+v.finish)+' · '+(done.includes(v)?'Tenho':'Falta')+'</div>'+action('Remover','dropGoal',i,'tiny')+'</div>').join('')+'</section><section class="box"><h2>Por Pokémon</h2><form id="dexGoal">'+fields('name','Nome na carta',pokemon,'text','required maxlength=60','full')+submit('Acompanhar impressões')+'</form>'+(pokemon?'<p>'+arts.filter(c=>count(c.id)).length+' / '+arts.length+' impressões com o nome pesquisado, incluindo reimpressões.</p>'+action('Ver cartas','artSearch'):'')+'</section>'
+ }
+ function plan(list,l='',cond='',budget=Infinity){
+  const rows=[],lost=[],covered=[]
+  const cheapest=([id])=>Math.min(Infinity,...products(id).filter(p=>!p.hidden&&avail(p)>0&&(!l||p.lang===l)&&(!cond||p.cond===cond)).map(p=>p.price))
+  const ordered=list.map(v=>[v,cheapest(v)]).sort((a,b)=>a[1]-b[1])
+  for(const [[id,qty]] of ordered){
+   const choices=products(id).filter(p=>!p.hidden&&(!l||p.lang===l)&&(!cond||p.cond===cond)).sort((a,b)=>a.price-b.price)
+   let left=qty
+   for(const p of choices){
+    const n=Math.min(left,api.bag()[p.id]||0)
+    left-=n;if(n)covered.push(n)
+   }
+   for(const p of choices){
+    const n=Math.min(left,Math.max(0,avail(p)-(api.bag()[p.id]||0)),Math.floor(budget/p.price))
+    if(n){rows.push({p,n});left-=n;budget-=n*p.price}
+    if(!left)break
+   }
+   if(left)lost.push({dex:id,qty:left,name:(d.cards.get(id)?.name||id)+' · '+id})
+  }
+  return {rows,lost,covered:sum(covered)}
+ }
+ const coverage=list=>{
+  const {rows,covered}=plan(list,languages[lang]||'')
+  return '<p>'+sum(rows.map(x=>x.n))+' disponíveis na edição exata · '+money(sum(rows.map(x=>x.n*x.p.price)))+(covered?' · '+covered+' na sacola':'')+'</p>'
+ }
+ function addMissing(list){
+  modal('Conferir faltantes','<p>Mais baratas primeiro por número e edição. O limite prioriza o menor preço e não inclui a sacola.</p><div class="actions">'+select('ml','Idioma',['Todos',...Object.values(languages)],languages[lang])+select('mc','Estado',['Todos',...conditions])+cash('mb','Limite (R$)',null,false)+'</div><div id="choices"></div>')
+  const el=$('#choices')
+  function paint(){
+   const read=k=>$('dialog [name="'+k+'"]').value.replace(/^Todos$/,'')
+   const {rows,lost,covered}=plan(list,read('ml'),read('mc'),read('mb')===''?Infinity:Math.round(+read('mb')*100))
+   const alt=lost.map(v=>[v,state().products.find(p=>!p.hidden&&avail(p)>0&&idOf(p)!==v.dex&&d.cards.get(idOf(p))?.name===d.cards.get(v.dex)?.name)]).filter(x=>x[1])
+   el.innerHTML=rows.map(({p,n},i)=>'<label class="line"><input type="checkbox" checked value="'+i+'"><span class="grow">'+n+' × '+e(p.name)+'<br><small>'+e(priced(p))+'</small></span>'+money(n*p.price)+'</label>').join('')+'<p>'+covered+' já na sacola · '+sum(lost.map(x=>x.qty))+' fora da seleção por saldo ou filtros.</p>'+(rows.length?action('Adicionar','confirmBag','','primary'):'')+(lost.length?'<hr>'+action('Registrar interesse','wish')+action('Copiar faltantes','copyMissing'):'')+(alt.length?'<p>Outras impressões com o mesmo nome. Confira o texto e a legalidade antes de comprar separadamente.</p>'+alt.map(([v,p])=>'<div class="line"><div class="grow">'+e(v.name)+' → '+e(p.name)+' · '+money(p.price)+'</div>'+b('Ver opção','product',p.id,'tiny')+'</div>').join(''):'')
+   const checked=()=>[...el.querySelectorAll('input:checked')].map(x=>rows[+x.value])
+   const confirm=$('[data-act="dx-confirmBag"]')
+   if(confirm){
+    el.onchange=()=>{confirm.textContent='Adicionar · '+money(sum(checked().map(x=>x.n*x.p.price)));confirm.disabled=!checked().length}
+    el.onchange()
+    confirm.onclick=()=>{for(const {p,n} of checked())api.bag()[p.id]=(api.bag()[p.id]||0)+n;api.persist();render();cart()}
+   }
+   if(lost.length){
+    $('[data-act="dx-wish"]').onclick=()=>interest(lost)
+    $('[data-act="dx-copyMissing"]').onclick=()=>navigator.clipboard.writeText(lost.map(x=>x.qty+' × '+x.name).join('\n')).then(()=>toast('Lista copiada')).catch(error)
+   }
+  }
+  for(const input of dlg.querySelectorAll('select,input'))input.oninput=paint
+  paint()
+ }
+ let wants=[]
+ function interest(lines){
+  wants=lines
+  modal('Interesse na loja','<p>'+lines.length+' cartas · apenas no piloto</p><form id="dexWish">'+fields('buyer','Apelido fictício','Colecionador','text','required','full')+select('lang','Idioma',['Todos',...Object.values(languages)],languages[lang])+select('cond','Condição',['Todos',...conditions])+fields('finish','Acabamento desejado')+cash('budget','Máximo por carta',null,false)+submit('Registrar interesse')+'</form>')
+ }
+
+ async function reconcile(){
+  const rows=ourOffers().filter(o=>o.status==='Concluída'&&!mine.settled?.includes(o.id))
+  if(!rows.length)return
+  await update(n=>{
+   for(const o of rows){
+    const x=n.owned.find(x=>same(o,x))
+    if(x)x.qty-=o.accepted
+    ;(n.settled??=[]).push(o.id)
+   }
+   n.owned=n.owned.filter(x=>x.qty>0)
+  })
  }
  function scanView(){
-  return '<div class="duo"><div class="box"><h2>Uma carta por vez</h2><p>Enquadre a carta inteira, na vertical e sem reflexos. Deixe o nome e o número legíveis.</p>'+sets('scanSet',scope)+'<div class="capture"><label class="primary">'+icon('scan')+' Usar câmera<input id="takePhoto" type="file" accept="image/*" capture="environment"></label><label>Escolher foto<input id="scanFile" type="file" accept="image/*"></label></div><div id="sample"></div>'+b('Testar com Mega Gengar','demo')+'<p>Leitura de texto latino e comparação de artes. A foto fica no dispositivo. Selecionar uma coleção pode baixar as artes da edição. Confirme a edição, o acabamento e a conservação.</p></div><div class="box"><h2>Possíveis correspondências</h2><div id="matches" aria-live="polite"><div class="empty">Aguardando imagem</div></div><hr>'+action('Buscar pelo nome ou número','manual')+'</div></div>'
+  return '<div class="duo"><div class="box"><h2>Captura em série</h2><p>Enquadre a carta inteira, na vertical e sem reflexos. Escolha a coleção e use “Incluir no lote” em cada ficha. Idioma, estado e acabamento são sugeridos na próxima leitura.</p>'+sets('scanSet',scope)+'<div class="capture"><label class="primary">'+icon('scan')+' Usar câmera<input id="takePhoto" type="file" accept="image/*" capture="environment"></label><label>Escolher foto<input id="scanFile" type="file" accept="image/*"></label></div><div id="sample"></div>'+b('Testar com Mega Gengar','demo')+'<p>Leitura de texto latino e comparação de artes. A foto fica no dispositivo. Selecionar uma coleção pode baixar as artes da edição. Confirme a edição, o acabamento e a conservação.</p></div><div class="box"><h2>Possíveis correspondências</h2><div id="matches" aria-live="polite"><div class="empty">Aguardando imagem</div></div><hr>'+action('Buscar pelo nome ou número','manual')+'</div></div>'
  }
  async function scan(url){
   const m=$('#matches'),seq=++scanToken
@@ -140,7 +243,7 @@ export function binder(api){
  function openCard(c,choice){
   if(!c)throw Error('Carta indisponível.')
   const codes=[...new Set([...Object.keys(c.names),...Object.keys(languages)])]
-  const code=choice|| (c.names[lang]?lang:codes[0])
+  const code=choice||(c.names[lang]?lang:c.names[preset.code]?preset.code:codes[0])
   selected=c;rarity=''
   const rows=products(c.id)
   const variants=owned(c.id)
@@ -148,14 +251,14 @@ export function binder(api){
   modal(c.names[code]||c.name,'<div class="cardIdentity">'+(image?'<img alt="" src="'+e(image)+'">':'')+'<div><b>'+e(c.set.names[code]||c.set.name)+'</b><p>'+e(c.set.code)+' · '+e(numberOf(c))+'</p><small id="rarity">Consultando variantes…</small>'+(!c.images[code]?'<small>Imagem ilustrativa de referência</small>':'')+'</div></div>'+
    (!admin()&&variants.length?'<h3>Na minha coleção</h3>'+variants.map(x=>'<div class="line"><span class="grow">'+e([x.lang,x.finish,x.cond].join(' · '))+'</span>'+action('−','reduce',mine.owned.indexOf(x),'tiny')+x.qty+action('+','increase',mine.owned.indexOf(x),'tiny')+action('Oferecer','sell',mine.owned.indexOf(x),'tiny')+'</div>').join(''):'')+
    (rows.length?'<h3>'+(admin()?'Versões em estoque':'Na MaximuX')+'</h3>'+rows.map(p=>'<div class="line"><span class="grow">'+e(priced(p))+'<br><b>'+money(p.price)+'</b> · '+(avail(p)??'—')+' livres'+(p.flag?'<small> Conferir cadastro</small>':'')+'</span>'+(admin()?b('Entrada','move',p.id,'tiny')+b('Ficha','info',p.id,'tiny'):avail(p)>0?b('Comprar','add',p.id,'tiny'):stockTag(p))+'</div>').join(''):'')+
-   '<hr><h3>'+(admin()?'Cadastrar nova versão':'Adicionar à coleção')+'</h3><form id="dexVariant"><label>Idioma<select id="dxLanguage" name="language">'+codes.map(k=>option(k,languages[k]+(!c.names[k]?' · manual':''),code)).join('')+'</select></label><label>Acabamento<select name="finish" id="dxFinish" required><option value="">Consultar…</option></select></label><label class="full" id="customWrap" hidden>Acabamento impresso<input name="custom" maxlength="100"></label>'+select('cond','Conservação',conditions,'NM')+number('qty','Quantidade',1)+(admin()?cash('price','Preço de venda (R$)')+cash('cost','Custo (R$)',null,false)+'<small class="full" id="marginPreview">Preencha preço e custo para calcular a margem bruta.</small>'+fields('location','Localização','','text','','full'):'')+
-   '<small class="full" id="variantSource">Confira a carta física antes de salvar.</small>'+submit(admin()?'Cadastrar e dar entrada':'Adicionar à coleção')+'</form><div class="dexExtras">'+
+   '<hr><h3>'+(admin()?'Cadastrar nova versão':'Adicionar à coleção')+'</h3><form id="dexVariant"><label>Idioma<select id="dxLanguage" name="language">'+codes.map(k=>option(k,languages[k]+(!c.names[k]?' · manual':''),code)).join('')+'</select></label><label>Acabamento<select name="finish" id="dxFinish" required><option value="">Consultar…</option></select></label><label class="full" id="customWrap" hidden>Acabamento impresso<input name="custom" maxlength="100"></label>'+select('cond','Conservação',conditions,preset.cond||'NM')+number('qty','Quantidade',1)+(admin()?cash('price','Preço de venda (R$)')+cash('cost','Custo (R$)',null,false)+'<small class="full" id="marginPreview">Preencha preço e custo para calcular a margem bruta.</small>'+fields('location','Localização','','text','','full'):'')+
+   '<small class="full" id="variantSource">Confira a carta física antes de salvar.</small>'+action('Incluir no lote','stage','','full')+(!admin()?action('Marcar no master set','goal','','full')+action('Tenho interesse','interest',c.id,'full'):'')+submit(admin()?'Cadastrar e dar entrada':'Adicionar à coleção')+'</form><div class="dexExtras">'+
    (!admin()?action('Adicionar ao deck','incDeck',c.id):'')+action('Consultar MYP Cards','prices',c.id)+'</div><div id="market"></div><div id="dexPrices"></div>')
   const finish=$('#dxFinish'),label=$('#variantSource')
   function fill(choices,source){
    if(!finish.isConnected)return
    finish.innerHTML=(choices.length===1?'':'<option value="">Selecione</option>')+choices.map(t=>option(t,t,'')).join('')+option('*','Outra · manual','')
-   label.textContent=source
+   if(choices.includes(preset.finish))finish.value=preset.finish;label.textContent=source
   }
   const fallback=()=>{
    if(!finish.isConnected)return
@@ -194,30 +297,50 @@ export function binder(api){
   })
   if(after)after()
  }
- function addMissing(list){
-  const review=[],allocations={}
-  let missing=0
-  for(const [id,qty] of list){
-   let left=qty
-   for(const p of products(id).filter(p=>!p.hidden&&avail(p)>0).sort((a,b)=>a.price-b.price)){
-    const n=Math.min(left,Math.max(0,avail(p)-(api.bag()[p.id]||0)))
-    if(n){allocations[p.id]=n;review.push('<p>'+n+' × '+e(p.name)+' · '+e(priced(p))+' · '+money(p.price*n)+'</p>');left-=n}
-    if(!left)break
-   }
-   missing+=left
-  }
-  modal('Conferir faltantes','<p>Primeiro as versões mais baratas da mesma carta e edição. Confira o idioma e o estado antes de adicionar.</p>'+review.join('')+'<p>'+missing+' sem saldo adicional disponível.</p>'+(review.length?action('Adicionar à sacola','confirmBag','','primary'):''))
-  if(review.length)$('[data-act="dx-confirmBag"]').onclick=()=>{
-   for(const [k,n] of Object.entries(allocations))api.bag()[k]=(api.bag()[k]||0)+n
-   render();cart()
-  }
- }
  function saveCsv(){
   const rows=[['Carta','Edição','Nº','Idioma','Acabamento','Estado','Qtd.','ID'],...mine.owned.map(o=>{const c=d.cards.get(o.id);return [c?.name,c?.set.name,c?.no,o.lang,o.finish,o.cond,o.qty,o.id]})]
   const csv=rows.map(r=>r.map(x=>'"'+(/^[\s]*[=+@-]/.test(x)?"'":'')+String(x??'').replaceAll('"','""')+'"').join(';')).join('\r\n')
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));a.download='minhas-cartas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  async function act(k,id){
+  if(k==='openSet'){edition=id;mode='all';search=lang='';go('album');return}
+  if(k==='wantProduct'){
+   const p=state().products.find(x=>x.id===+id)
+   return interest([{dex:idOf(p)||'sku-'+id,name:p.name,qty:1}])
+  }
+  if(k==='tray')return showTray()
+  if(k==='trayMinus'||k==='trayPlus'){
+   const rows=tray();rows[+id].qty+=k==='trayPlus'?1:-1
+   storeTray(rows.filter(x=>x.qty>0));draw();return showTray()
+  }
+  if(k==='bulk')return offerBatch()
+  if(k==='interest'){
+   const f=$('#dexVariant').elements
+   const edition=languages[f.language.value],cond=f.cond.value,finish=f.finish.value==='*'?f.custom.value:f.finish.value
+   interest([{dex:id,name:selected.name+' · '+id,qty:Math.max(1,+f.qty.value)}])
+   const w=$('#dexWish').elements;w.lang.value=edition;w.cond.value=cond;w.finish.value=finish
+   return
+  }
+  if(k==='stage'||k==='goal'){
+   const f=$('#dexVariant')
+   if(!f.reportValidity())return
+   staging=k
+   try{return await save(f,Object.fromEntries(new FormData(f)))}finally{staging=false}
+  }
+  if(k==='dropGoal')return update(n=>n.goals.splice(+id,1),draw)
+  if(k==='artSearch'){mode='all';edition=lang='';search=mine.pokemon;draw();return}
+  if(k==='publish'){
+   const publish=$('[data-act="dx-publish"]')
+   if(publish?.disabled)return
+   if(publish)publish.disabled=true
+   try{
+   const rows=tray()
+   if(!rows.length)return
+   if(admin())await commit({type:'ops-batch',lines:rows})
+   else await update(n=>rows.forEach(v=>record(n,v)))
+   storeTray([]);dlg.close();mode=admin()?'stock':'owned';go(admin()?'catalogue':'album');toast('Lote salvo');return
+   }finally{if(publish)publish.disabled=false}
+  }
   if(k==='sync')return sync(true)
   if(k==='reload')return render()
   if(k==='export')return saveCsv()
@@ -237,6 +360,7 @@ export function binder(api){
    if(cards[id]<=0)delete cards[id]
   },()=>{dlg.close();if($('#dex'))draw();toast('Deck atualizado · '+deck().name)})
   if(k==='newDeck')return modal('Novo deck','<form id="dexNew">'+fields('name','Nome','','text','required maxlength=40','full')+submit('Criar deck')+'</form>')
+  if(k==='reduce'&&mine.owned[+id].qty<=pledged(mine.owned[+id]))throw Error('Cópias comprometidas em oferta.')
   if(k==='increase'||k==='reduce')return update(n=>{
    const x=n.owned[+id];x.qty+=k==='increase'?1:-1
    if(!x.qty)n.owned.splice(+id,1)
@@ -245,16 +369,35 @@ export function binder(api){
    const x=mine.owned[+id]
    return modal('Oferecer à loja',mini(selected)+'<p>'+e([x.lang,x.finish,x.cond].join(' · '))+' · '+x.qty+' na coleção</p><form id="dexOffer" data-row="'+id+'">'+number('qty','Quantidade',1)+cash('price','Valor por carta (R$)')+fields('buyer','Apelido fictício','Colecionador','text','required maxlength=60','full')+'<small class="full">Simulação. As cópias continuam na coleção até a negociação presencial.</small>'+submit('Enviar proposta no piloto')+'</form>')
   }
-  if(k==='review'){
-   const o=state().offers.find(x=>x.id===+id)
-   return modal('Avaliar proposta',mini(d.cards.get(o.dex))+'<p>'+o.qty+' × '+money(o.price)+' · '+e(priced(o))+'</p><div class="actions">'+action('Solicitar conferência','approve',id,'primary')+action('Recusar','reject',id)+'</div>')
-  }
-  if(k==='approve'||k==='reject')return commit({type:'review',id:+id,approve:k==='approve'})
+  if(k==='review')return review(+id)
   if(k==='buySet')return addMissing(activeSet.map(c=>[c.id,1]))
   if(k==='buyDeck')return addMissing(Object.entries(deck().cards).map(([id,q])=>[id,Math.max(0,q-count(id))]).filter(x=>x[1]))
   if(k==='prices')return api.compare(selected.names.pt||selected.names.en||selected.name,$('#dexPrices'))
  }
  async function save(f,a){
+  if(f.id==='dexWish')return commit({type:'ops-interest',buyer:a.buyer,lang:a.lang==='Todos'?'':a.lang,cond:a.cond==='Todos'?'':a.cond,finish:a.finish,budget:Math.round(100*a.budget),lines:wants})
+  if(f.id==='dexGoal')return update(n=>{n.pokemon=a.name.trim()},draw)
+  if(f.id==='dexReview'){
+   const id=Number(f.dataset.id)
+   const o=state().offers.find(x=>x.id===id)
+   const decision=a.decision==='Aceitar contraproposta'?'A conferir':a.decision
+   await commit({type:'ops-trade',id,qty:+a.qty,price:decision==='A conferir'?o.price:Math.round(+a.price*100),sale:Math.round(a.sale*100),cond:a.cond,decision,credit:a.payment==='Crédito'})
+   return
+  }
+  if(f.id==='dexLot'){
+   const lines=[]
+   mine.owned.forEach((x,i)=>{
+    const qty=Number(a['q'+i])
+    if(!qty)return
+    if(qty>x.qty-pledged(x)-1)throw Error('Quantidade acima das repetidas livres.')
+    const c=d.cards.get(x.id)
+    lines.push({...x,dex:c.id,image:art(c),name:c.name,edition:c.set.name,number:numberOf(c),qty,price:Math.round(+a['v'+i]*100)})
+   })
+   if(!lines.length)throw Error('Selecione ao menos uma carta.')
+   await commit({type:'offers',buyer:a.buyer,lines})
+   const batch=state().rev
+   return update(n=>{(n.offers??=[]).push(...state().offers.filter(o=>o.batch===batch).map(o=>o.id))},()=>{mode='offers';draw()})
+  }
   if(f.id==='dexNew')return update(n=>{
    if(!a.name.trim())throw Error('Informe um nome.')
    n.active=n.decks.push({name:a.name.trim(),cards:{}})-1
@@ -265,14 +408,27 @@ export function binder(api){
   if(f.id==='dexOffer'){
    const x=mine.owned[Number(f.dataset.row)]
    if(qty>x.qty)throw Error('Quantidade superior à coleção.')
-   const open=(state().offers||[]).filter(o=>mine.offers?.includes(o.id)&&o.dex===x.id&&o.lang===x.lang&&o.cond===x.cond&&o.finish===x.finish&&o.status!=='Recusada')
+   const open=(state().offers||[]).filter(o=>mine.offers?.includes(o.id)&&o.dex===x.id&&o.lang===x.lang&&o.cond===x.cond&&o.finish===x.finish&&!['Recusada','Concluída'].includes(o.status))
    if(sum(open.map(o=>o.qty))+qty>x.qty)throw Error('Cópias já oferecidas à loja.')
+   if(qty===x.qty&&!confirm('Esta é a última cópia dessa versão. Oferecer mesmo assim?'))return
    await commit({type:'offer',...info,qty,buyer:a.buyer,price:Math.round(+a.price*100),lang:x.lang,finish:x.finish,cond:x.cond})
    const key=state().rev
    return update(n=>{(n.offers??=[]).push(key)},()=>{mode='offers';go('album');toast('Proposta registrada no piloto')})
   }
   const version={lang:languages[a.language],cond:a.cond,finish:a.finish==='*'?a.custom.trim():a.finish}
   if(!version.finish)throw Error('Informe o acabamento.')
+  if(staging==='goal')return update(n=>{
+   const goals=n.goals??=[]
+   if(!goals.some(v=>v.dex===c.id&&v.lang===version.lang&&v.finish===version.finish))goals.push({...info,...version})
+  },()=>{mode='goals';dlg.close();go('album')})
+  if(staging==='stage'){
+   preset={code:a.language,cond:a.cond,finish:version.finish}
+   const rows=tray()
+   const entry={...info,...version,qty,rarity,location:a.location,price:Math.round(+a.price*100),cost:a.cost?Math.round(+a.cost*100):null,image:art(c,a.language)}
+   const existing=rows.find(v=>v.dex===c.id&&label(v)===label(entry)&&(!admin()||v.price===entry.price&&v.cost===entry.cost))
+   if(existing)existing.qty+=qty;else rows.push(entry)
+   storeTray(rows);dlg.close();go(admin()?'scan':'camera');toast('Incluída no lote · '+sum(rows.map(x=>x.qty))+' cópias');return
+  }
   if(admin()){
    const current=products(c.id).find(p=>p.lang===version.lang&&p.cond===version.cond&&p.finish===version.finish)
    if(current)throw Error('Versão já cadastrada. Use Entrada na linha correspondente.')
@@ -292,7 +448,7 @@ export function binder(api){
   if(ev.target.id==='dexQuery'){search=ev.target.value;limit=30;grid()}})
  document.addEventListener('change',ev=>{
   const t=ev.target
-  if(t.id==='dexSet'||t.id==='dexLang'){if(t.id==='dexSet')edition=t.value;else lang=t.value;limit=30;grid()}
+  if(t.id==='dexSet'||t.id==='dexLang'){if(t.id==='dexSet')edition=t.value;else lang=t.value;limit=30;mode==='goals'?draw():grid()}
   if(t.id==='scanSet'){
    scope=t.value;scanToken++
    $('#matches').textContent='Escolha uma foto para consultar esta seleção.'
@@ -311,5 +467,5 @@ export function binder(api){
  },true)
  window.addEventListener('storage',ev=>{if(ev.key===personal&&$('#dex')&&!dlg.open)render()})
  setInterval(()=>{if(document.visibilityState==='visible'&&d)sync(false)},3600000)
- return {panel,act,save,scan}
+ return {panel,act,save,scan,snapshot:()=>({mode,edition,lang,search,limit}),restore:t=>{({mode,edition,lang,search,limit}=t)}}
 }

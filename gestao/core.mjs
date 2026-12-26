@@ -1,7 +1,8 @@
+import {operate,pre,expired} from './operations.mjs'
 export const initial=products=>({rev:0,products,orders:[],lots:[],log:[]})
 export const product=(s,id)=>s.products.find(p=>p.id===Number(id))
 export function reserved(s,id){
- return s.lots.filter(l=>l.pid===id&&!l.status).reduce((n,l)=>n+l.qty,0)+s.orders.filter(o=>!o.status).reduce((n,o)=>n+o.lines.filter(l=>l.pid===id).reduce((m,l)=>m+l.qty,0),0)
+ return (s.breaks||[]).filter(x=>x.pid===id&&!x.status).length+s.lots.filter(l=>l.pid===id&&!l.status).reduce((n,l)=>n+l.qty,0)+s.orders.filter(o=>!o.status).reduce((n,o)=>n+o.lines.filter(l=>l.pid===id).reduce((m,l)=>m+l.qty,0),0)
 }
 export const free=(s,p)=>p.q==null?null:p.q-reserved(s,p.id)
 const need=(ok,msg)=>{if(!ok)throw Error(msg)}
@@ -15,10 +16,20 @@ export function apply(before,a,now=Date.now()){
   s.log.unshift({id,time:now,type,pid:p.id,name:p.name,delta,q:p.q,free:free(s,p),note})
  }
  function order(lines,buyer,channel,lot=null){
-  s.orders.unshift({id,lines,buyer,channel,lot,time:now})
+  for(const line of lines)line.cost=product(s,line.pid).cost??null
+  s.orders.unshift({id,lines,buyer,channel,lot,time:now,payment:a.payment,expires:now+(s.rules?.hours??24)*3600000})
   for(const line of lines)log('Reserva',product(s,line.pid),0,'Pedido #'+id+' · '+line.qty+' un.')
  }
- if(a.type==='offer'){
+ const ops=cmd=>operate(s,cmd,{need,text,number,now,id,log,free,product})
+ if(a.type.startsWith('ops-'))ops(a)
+ else if(a.type==='offers'){
+  number(a.lines.length,1,500)
+  for(const [i,line] of a.lines.entries()){
+   const o={id:id*10000+i,batch:id,time:now,qty:number(line.qty),buyer:text(a.buyer,60),price:number(line.price),image:line.image||''}
+   for(const k of ['dex','name','edition','number','lang','finish','cond'])o[k]=text(line[k],210)
+   ;(s.offers??=[]).unshift(o)
+  }
+ }else if(a.type==='offer'){
   const offer={id,time:now,qty:number(a.qty,1,9999),price:number(a.price),buyer:text(a.buyer,60)}
   for(const k of ['dex','name','edition','number','lang','finish','cond'])offer[k]=text(a[k],210)
   ;(s.offers??=[]).unshift(offer)
@@ -34,7 +45,7 @@ export function apply(before,a,now=Date.now()){
   need(!image||/^https:\/\/assets\.tcgdex\.net\/[a-zA-Z0-9./_%!~-]+\/low\.webp$/.test(image)||/^fotos\/\d+\.(jpg|png|avif|webp)$/.test(image),'Imagem inválida.')
   const sku='MX-V'+id
   need(!s.products.some(x=>x.sku.toUpperCase()===sku),'SKU reservado em uso.')
-  p={id:1000000+id,dex,lang,finish,cond,image,sku,cat:['Cartas Avulsas'],stock:'Cadastro',name:text(a.name,210),edition:text(a.edition),number:text(a.number),rarity:String(a.rarity||'').slice(0,120),price:number(a.price),cost,min:1,q:number(a.qty,0,99999),location:String(a.location||'').slice(0,80)}
+  p={id:1000000+id,dex,lang,finish,cond,image,sku,cat:['Cartas Avulsas'],stock:'Cadastro',name:text(a.name,210),edition:text(a.edition),number:text(a.number),rarity:String(a.rarity||'').slice(0,120),price:number(a.price),cost,q:number(a.qty,0,99999),location:String(a.location||'').slice(0,80)}
   s.products.unshift(p);log('Cadastro',p,p.q,sku+' · '+finish)
  }else if(a.type==='product'){
   let creating=!p
@@ -47,6 +58,7 @@ export function apply(before,a,now=Date.now()){
   Object.assign(p,{name:text(a.name,210),sku,price:number(a.price),cost:a.cost===null?null:number(a.cost,0),min:number(a.min,0),hidden:!!a.hidden})
   if(p.dex)need(!s.products.some(x=>x!==p&&x.dex===p.dex&&x.lang===p.lang&&x.cond===p.cond&&x.finish===p.finish),'Versão já cadastrada.')
   if(a.checked)p.flag=''
+  if(prev&&prev!==p.price)(p.history??=[]).unshift({time:now,amount:p.price,origin:'Venda · antes '+(prev/100).toFixed(2)})
   log(creating?'Cadastro':'Edição',p,creating?p.q:0,prev&&prev!==p.price?'R$ '+(prev/100).toFixed(2)+' → '+(p.price/100).toFixed(2):sku)
  }else if(a.type==='move'){
   need(p,'Produto não encontrado');let old=p.q
@@ -60,18 +72,20 @@ export function apply(before,a,now=Date.now()){
   need(a.lines.length>0&&new Set(a.lines.map(l=>l.pid)).size===a.lines.length,'Verifique o pedido.')
   order(a.lines.map(l=>{
    let item=product(s,number(l.pid));need(item&&!item.hidden&&free(s,item)>=number(l.qty),'Quantidade indisponível para '+item?.name)
-   return {pid:item.id,qty:l.qty,amount:l.qty*item.price}
+   const base=l.qty*item.price
+   return {pid:item.id,qty:l.qty,amount:a.payment==='Pix'?Math.round(base*(100-(s.rules?.pix??5))/100):base}
   }),text(a.buyer,60),text(a.channel,40))
  }else if(a.type==='settle'){
   let o=s.orders.find(o=>o.id===a.id)
   need(o&&!o.status,'Pedido já processado.')
+  if(a.paid){need(!expired(o),'Reserva vencida. Libere o saldo e refaça o pedido.');ops({type:'ops-pay',id:o.id,amount:a.credit||0});o.stage='Em separação'}
   o.status=a.paid?'Pago':'Cancelado';o.updated=now
   for(const l of o.lines){
-   let x=product(s,l.pid);if(a.paid)x.q-=l.qty
+   let x=product(s,l.pid);if(a.paid){x.q-=l.qty;if(pre(x)){const n=Math.min(l.qty,x.received||0);x.received=(x.received||0)-n;l.wait=l.qty-n}}
    log(a.paid?'Venda':'Liberação',x,a.paid?-l.qty:0,'Pedido #'+o.id)
   }
  }else if(a.type==='lot'){
-  need(p&&!p.hidden&&number(a.qty)<=free(s,p),'Sem saldo livre.')
+  need(p&&!pre(p)&&!p.hidden&&number(a.qty)<=free(s,p),'Sem saldo livre.')
   const start=now+number(a.delay,0,43200)*60000
   s.lots.unshift({id,pid:p.id,qty:a.qty,open:number(a.open),step:number(a.step),start,end:start+number(a.duration,1,43200)*60000,bids:[]})
   log('Lote reservado',p,0,'Leilão #'+id+' · '+a.qty+' un.')
@@ -85,6 +99,7 @@ export function apply(before,a,now=Date.now()){
    l.bids.unshift({buyer:text(a.buyer,60),amount:a.amount,time:now});l.end=Math.max(l.end,now+30000)
    log('Lance',p,0,'Lote #'+l.id+' · R$ '+(a.amount/100).toFixed(2))
   }else{
+   if(a.type==='close')need(l.start<=now,'Lote agendado.')
    if(a.type==='cancel')need(!l.bids.length,'Há lances registrados.')
    l.status=a.type==='cancel'?'Cancelado':l.bids.length?'Arrematado':'Sem lances'
    l.closed=now
@@ -94,6 +109,7 @@ export function apply(before,a,now=Date.now()){
  }else if(a.type==='quote'){
   need(p,'Produto inválido')
   p.quote={amount:number(a.amount),origin:text(a.origin),time:now}
+  ;(p.history??=[]).unshift({...p.quote})
   log('Referência',p,0,p.quote.origin+' · R$ '+(a.amount/100).toFixed(2))
  }else throw Error('Ação inválida.')
  for(const item of s.products)need(item.q==null||free(s,item)>=0,'Quantidade comprometida.')

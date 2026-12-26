@@ -176,6 +176,6 @@ function shortcut(){return btn('<span><b>Meta competitivo</b><small>Quais decks 
 function openInBinder(){
  const deck=report.decks.find(x=>x.id===selected.id&&x.event===selected.event)
  if(!deck)return toast('Lista indisponível. Atualize o meta.')
- sessionStorage.setItem('mx-transfer',JSON.stringify({name:deck.name,list:deck.list}))
- location.href=(key==='mx-demo-versao-dois'?'../gestao/?tema=2':'gestao/?tema=1')+'#album'
+ sessionStorage.setItem('mx-training-transfer',JSON.stringify({name:deck.name,list:deck.list}))
+ location.href=(key==='mx-demo-versao-dois'?'../gestao/?tema=2&demo=1':'gestao/?tema=1&demo=1')+'#album'
 }
